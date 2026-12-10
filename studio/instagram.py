@@ -23,10 +23,11 @@ class IGError(RuntimeError):
 
 
 def token():
-    t = os.environ.get("FB_PAGE_TOKEN", "").strip()
-    if not t:
-        raise IGError("GitHub secret FB_PAGE_TOKEN নেই")
-    return t
+    from studio import facebook
+    try:
+        return facebook.token()
+    except facebook.FBError as e:
+        raise IGError(str(e))
 
 
 def _ok(r, what):
@@ -51,8 +52,8 @@ def account():
     j = _ok(requests.get(f"{GRAPH}/me", timeout=30, params={
         "fields": "id,name,instagram_business_account{id,username,followers_count,media_count}",
         "access_token": token()}), "Instagram অ্যাকাউন্ট খোঁজা")
-    from studio.facebook import PAGE_ID
-    if (PAGE_ID and str(j.get("id")) != PAGE_ID) or (not PAGE_ID and "tiger" not in str(j.get("name", "")).lower()):
+    from studio.facebook import is_trust
+    if not is_trust(j.get("name"), j.get("id")):
         raise IGError(f"ভুল পেজের চাবি বসানো আছে — এটা \"{j.get('name')}\" পেজের চাবি, TIGER ট্রাস্টের নয়। "
                       "কিছু পোস্ট করা হয়নি।")
     ig = j.get("instagram_business_account")

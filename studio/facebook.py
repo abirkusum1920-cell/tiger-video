@@ -1,6 +1,7 @@
 """Facebook পেজে (TIGER ট্রাস্ট) ভিডিও পোস্ট।
 
-গোপন চাবি: FB_PAGE_TOKEN (পেজের long-lived token)
+গোপন চাবি: FB_PAGE_TOKEN — পেজের চাবি, অথবা আপনার (User) কখনো-শেষ-না-হওয়া চাবি।
+User চাবি বসালে প্রতিবার সেটা দিয়ে ট্রাস্টের পেজের চাবি নিজে থেকে বের করে নেওয়া হয়।
 Short (খাড়া, ৯০ সেকেন্ডের কম) → Reel; বড় ভিডিও → সাধারণ ভিডিও পোস্ট।
 """
 import json
@@ -20,11 +21,39 @@ class FBError(RuntimeError):
     pass
 
 
+TRUST_NAMES = ("আশার আলো বীরভূম", "tiger")
+_TOK = {}
+
+
+def is_trust(name, pid=""):
+    if PAGE_ID:
+        return str(pid) == PAGE_ID
+    n = str(name or "").lower()
+    return any(t.lower() in n for t in TRUST_NAMES)
+
+
 def token():
-    t = os.environ.get("FB_PAGE_TOKEN", "").strip()
-    if not t:
+    """ট্রাস্টের পেজের চাবি। User চাবি বসানো থাকলে /me/accounts থেকে পেজের চাবি বের করা হয়।"""
+    if _TOK.get("t"):
+        return _TOK["t"]
+    raw = os.environ.get("FB_PAGE_TOKEN", "").strip()
+    if not raw:
         raise FBError("GitHub secret FB_PAGE_TOKEN নেই")
-    return t
+    try:
+        j = requests.get(f"{GRAPH}/me/accounts", timeout=30, params={
+            "fields": "id,name,access_token", "limit": 100, "access_token": raw}).json()
+    except Exception:
+        j = {}
+    pages = j.get("data") if isinstance(j, dict) else None
+    if isinstance(pages, list) and not j.get("error"):
+        hit = [pg for pg in pages if is_trust(pg.get("name"), pg.get("id"))]
+        if not hit:
+            raise FBError("চাবি দিয়ে ট্রাস্টের পেজ (আশার আলো বীরভূম) পাওয়া গেল না — পাওয়া গেল: "
+                          + ", ".join(str(pg.get("name")) for pg in pages))
+        _TOK["t"] = hit[0]["access_token"]
+    else:
+        _TOK["t"] = raw          # এটা নিজেই পেজের চাবি
+    return _TOK["t"]
 
 
 def _ok(r, what):
@@ -44,7 +73,7 @@ def _ok(r, what):
 def page():
     j = _ok(requests.get(f"{GRAPH}/me", params={"fields": "id,name,fan_count,followers_count,link",
                                                  "access_token": token()}, timeout=30), "পেজ তথ্য")
-    if (PAGE_ID and str(j.get("id")) != PAGE_ID) or (not PAGE_ID and "tiger" not in str(j.get("name", "")).lower()):
+    if not is_trust(j.get("name"), j.get("id")):
         raise FBError(f"ভুল পেজের চাবি বসানো আছে — এটা \"{j.get('name')}\" পেজের চাবি, TIGER ট্রাস্টের নয়। "
                       "কিছু পোস্ট করা হয়নি। FB_PAGE_TOKEN-এ TIGER ট্রাস্টের পেজের চাবি বসান।")
     return j
