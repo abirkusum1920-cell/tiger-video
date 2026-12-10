@@ -64,6 +64,12 @@ SAMPLE = {
                   "end_date": "", "beneficiaries": 0, "cost": 0, "note": ""}],
     "totals": {"since_start_balance": -2300, "loan_due": 3000},
     "settings": {"place": "সিউড়ি", "friday_count": 200},
+    "donations": [
+        {"donor_id": "test1", "name": "রহিম শেখ", "date": "2026-11-30", "amount": 11000, "purpose": "শুক্রবারের খাবার", "full_sponsor": True},
+        {"donor_id": "test2", "name": "সুমিতা ঘোষ", "date": "2026-12-02", "amount": 1000, "purpose": "সাধারণ দান", "full_sponsor": False},
+        {"donor_id": "test3", "name": "অমিত মণ্ডল", "date": "2026-12-03", "amount": 500, "purpose": "শুক্রবারের খাবার", "full_sponsor": False},
+        {"donor_id": "test4", "name": "পাপিয়া দাস", "date": "2026-12-01", "amount": 2000, "purpose": "পোশাক", "full_sponsor": False},
+    ],
 }
 
 

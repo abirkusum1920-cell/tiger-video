@@ -19,6 +19,10 @@ on:
         description: "পরীক্ষা (নমুনা তথ্য, কোথাও পোস্ট হবে না)"
         type: boolean
         default: false
+      donor_test:
+        description: "পরীক্ষা: দাতা সম্মান ভিডিও (নমুনা দাতা)"
+        type: boolean
+        default: false
       post:
         description: "YouTube / Facebook / Instagram-এ পোস্ট করবে"
         type: boolean
@@ -71,9 +75,10 @@ jobs:
           DRIVE_API_KEY: ${{ secrets.DRIVE_API_KEY }}
           IN_KIND: ${{ inputs.kind }}
           IN_ANGLE: ${{ inputs.angle }}
+          DONOR_TEST: ${{ inputs.test && inputs.donor_test && '1' || '' }}
         run: |
           set -o pipefail
-          python -u -m studio.main --kind "${IN_KIND:-auto}" --angle "$IN_ANGLE" ${TEST:+--test} 2>&1 | tee run.log
+          python -u -m studio.main --kind "${IN_KIND:-auto}" --angle "$IN_ANGLE" ${TEST:+--test} ${DONOR_TEST:+--donor} 2>&1 | tee run.log
 
       - name: ফোন থেকে দেখার জন্য Releases-এ রাখা
         env:

@@ -12,7 +12,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from . import config, feed as feedmod, media, music, music_library, render, tts, writer
+from . import config, donor, feed as feedmod, media, music, music_library, render, tts, writer
 
 SINGLE_LINES = ["আপনার দানে ভরে উঠছে অসহায়ের থালা", "আপনার ভালোবাসায় জ্বলছে শুক্রবারের উনুন",
                 "আপনার দানে একবেলা পেট ভরল অনেকের", "আপনার মতো মানুষই আমাদের শক্তি"]
@@ -46,7 +46,7 @@ def summary(text):
     print(text)
 
 
-def fit_lengths(kind, voice_durs, n_body):
+def fit_lengths(kind, voice_durs, n_body, protect=()):
     """দৈর্ঘ্য নিয়মের মধ্যে রাখা। ফেরত: (scene_durs, tempo, keep_indexes)"""
     f = config.FORMATS[kind]
     gap = 0.35 if kind == "short" else 0.55
@@ -59,7 +59,7 @@ def fit_lengths(kind, voice_durs, n_body):
     durs = [d / tempo + gap for d in voice_durs]
     while sum(durs[i] for i in keep) + tail > f["max_sec"] - 0.5 and n_body > 3:
         # মাঝখানের দৃশ্য বাদ (প্রথম দুটো আর শেষের অংশ থাকে)
-        body = [i for i in keep if i < n_body]
+        body = [i for i in keep if i < n_body and i not in protect]
         if len(body) <= 3:
             break
         keep.remove(body[len(body) // 2 + 1] if len(body) > 4 else body[-1])
@@ -73,7 +73,7 @@ def fit_lengths(kind, voice_durs, n_body):
     return durs, tempo, keep
 
 
-def make(kind="auto", angle="", test=False, voice="male", out_root=None):
+def make(kind="auto", angle="", test=False, voice="male", out_root=None, donor_test=False):
     kind = pick_kind(kind)
     fmt = config.FORMATS[kind]
     stamp = datetime.now(media.IST).strftime("%Y%m%d-%H%M%S")
@@ -85,6 +85,8 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None):
     print(f"🎬 ধরন: {'Short' if kind == 'short' else 'বড় ভিডিও'}")
 
     data, src = feedmod.load(test=test)
+    if donor_test:
+        data = dict(data, donor_mode=True)
     print(f"📒 খাতার তথ্য: {src} ({data.get('generated_at')})")
 
     cat = media.sync()
@@ -98,17 +100,38 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None):
     if not fresh and not old:
         raise RuntimeError("Drive ফোল্ডারে ব্যবহারযোগ্য কোনো ছবি/ভিডিও নেই")
 
-    donor_names = []
-    if len(fresh) < shots_needed:
-        donor_names = feedmod.week_donors(data, limit=4 if kind == "short" else 24)
-        if donor_names:
-            print(f"🙏 ছবি কম — দাতাদের নামের পর্দা থাকবে ({len(donor_names)} জন)")
-    donor_secs = round(len(donor_names) * (3.0 if kind == "short" else 3.4) + (4 if len(donor_names) > 1 else 0))
+    # ---- দাতা সম্মান ভিডিও (অ্যাপে সুইচ চালু থাকলে) ----
+    honour, cards, donor_photo = [], {}, None
+    if data.get("donor_mode") and data.get("donations"):
+        profiles = donor.load_profiles(work)
+        honour = donor.choose(kind, data, profiles)
+        if honour:
+            print(f"🎖️ দাতা সম্মান ভিডিও: {', '.join(d['name'] for d in honour)}")
+            for i, d in enumerate(honour):
+                ph = (profiles.get(d["id"]) or {}).get("photo")
+                donor_photo = donor_photo or ph
+                cards[i] = render.donor_feature_card(work / f"dc{i}.jpg", kind, d["name"],
+                                                     "দান: " + donor.taka(d["total"]), ph)
+            dates = sorted({it["date"] for d in honour for it in d["items"]} |
+                           {f["date"] for d in honour for f in donor.following_fridays(data, d)})
+            fresh, old = media.pick(cat, shots_needed, shot_sec, prefer_dates=dates, seed=int(stamp[:8]))
+            script = donor.write(kind, honour, data, profiles)
+            ang = "donor"
+        else:
+            print("🎖️ দাতা সম্মান চালু, কিন্তু নতুন কোনো দাতা নেই — আজ সাধারণ ভিডিও")
 
-    recent = load_state("angles.json", {}).get(kind, [])
-    ang = writer.choose_angle(kind, data, recent, angle)
-    print(f"✍️ গল্পের বিষয়: {ang}")
-    script = writer.write(kind, ang, data, donor_names, donor_secs)
+    donor_names = []
+    if not honour:
+        if len(fresh) < shots_needed:
+            donor_names = feedmod.week_donors(data, limit=4 if kind == "short" else 24)
+            if donor_names:
+                print(f"🙏 ছবি কম — দাতাদের নামের পর্দা থাকবে ({len(donor_names)} জন)")
+        donor_secs = round(len(donor_names) * (3.0 if kind == "short" else 3.4) + (4 if len(donor_names) > 1 else 0))
+
+        recent = load_state("angles.json", {}).get(kind, [])
+        ang = writer.choose_angle(kind, data, recent, angle)
+        print(f"✍️ গল্পের বিষয়: {ang}")
+        script = writer.write(kind, ang, data, donor_names, donor_secs)
 
     texts = [s["text"] for s in script["scenes"]]
     moods = [s.get("mood", "hopeful") for s in script["scenes"]]
@@ -121,7 +144,8 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None):
     moods.append("hopeful")
 
     vfiles, vdurs = tts.speak_all(texts, voice, work, chunk=9 if kind == "short" else 8)
-    durs, tempo, keep = fit_lengths(kind, vdurs, n_body)
+    protect = {i for i, sc in enumerate(script["scenes"]) if "donor" in sc}
+    durs, tempo, keep = fit_lengths(kind, vdurs, n_body, protect)
     print(f"🔊 কণ্ঠ: {tts.LAST_VOICE} · মোট {sum(durs[i] for i in keep):.1f} সে. (গতি ×{tempo:.2f})")
 
     # ---- দৃশ্য সাজানো ----
@@ -171,7 +195,18 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None):
     body_keep = [i for i in keep if i < n_body]
     for i in keep:
         d = durs[i]
-        if i < n_body:
+        if i < n_body and script["scenes"][i].get("donor") in cards:
+            card = cards[script["scenes"][i]["donor"]]
+            ct = d if (kind == "short" or d <= 9) else 5.0
+            clips.append(render.still_clip(card, ct, kind, work / f"c{k:03d}.mp4"))
+            k += 1
+            if d - ct > 0.5:
+                n = max(1, round((d - ct) / shot_sec))
+                for j in range(n):
+                    c = media_shot((d - ct) / n)
+                    if c:
+                        clips.append(c)
+        elif i < n_body:
             n = max(1, round(d / shot_sec))
             for j in range(n):
                 c = media_shot(d / n)
@@ -229,6 +264,8 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None):
     secs = render.duration(video)
 
     # ---- থাম্বনেইল ----
+    if donor_photo:
+        thumb_src = donor_photo
     if thumb_src is None:
         frame = work / "frame.jpg"
         render.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", "1.5", "-i", video, "-frames:v", "1", frame])
@@ -240,7 +277,7 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None):
     desc = script["description"] + (f"\n\n{credit}" if credit else "")
     info = {"title": script["title"], "description": desc, "tags": script["tags"], "kind": kind,
             "angle": ang, "writer": script.get("writer"), "voice": tts.LAST_VOICE, "seconds": round(secs, 1),
-            "donor_cards": donor_names if has_donor else [], "shots": shot_log, "test": bool(test or data.get("test")),
+            "donor_cards": donor_names if has_donor else [], "honoured": [d["name"] for d in honour], "shots": shot_log, "test": bool(test or data.get("test")),
             "feed_time": data.get("generated_at"), "made_at": stamp, "media_ids": sorted(set(used_ids))}
     (out / "info.json").write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding="utf-8")
     script_md = [f"# {script['title']}", "", f"ধরন: {kind} · বিষয়: {ang} · {secs:.1f} সেকেন্ড", ""]
@@ -250,6 +287,8 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None):
 
     if not info["test"]:
         media.mark_used(cat, used_ids)
+        if honour:
+            donor.mark_featured([d["id"] for d in honour])
         st = load_state("angles.json", {})
         st[kind] = (st.get(kind, []) + [ang])[-10:]
         save_state("angles.json", st)
@@ -268,9 +307,10 @@ if __name__ == "__main__":
     ap.add_argument("--angle", default="")
     ap.add_argument("--voice", default="male")
     ap.add_argument("--test", action="store_true")
+    ap.add_argument("--donor", action="store_true", help="পরীক্ষা: দাতা সম্মান ভিডিও")
     a = ap.parse_args()
     try:
-        o = make(a.kind, a.angle, a.test, a.voice)
+        o = make(a.kind, a.angle, a.test, a.voice, donor_test=a.donor)
         print("OUT=" + str(o))
         gh = os.environ.get("GITHUB_ENV")
         if gh:

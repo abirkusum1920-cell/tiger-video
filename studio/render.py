@@ -226,6 +226,74 @@ def donor_card(path, kind, name, line=""):
     return path
 
 
+def donor_feature_card(path, kind, name, amount_text="", photo=None):
+    """দাতা সম্মান: ছবি (থাকলে), নাম বড় ও মোটা, নিচে দানের অঙ্ক।"""
+    f = config.FORMATS[kind]
+    w, h = f["w"], f["h"]
+    img = cream_bg(w, h)
+    d = ImageDraw.Draw(img)
+    name = clean(name)
+    ph = None
+    if photo:
+        try:
+            with Image.open(photo) as im0:
+                ph = ImageOps.exif_transpose(im0).convert("RGB")
+        except Exception:
+            ph = None
+    if kind == "short":
+        y_name = 980 if ph else 820
+        if ph:
+            side = 560
+            ph = ImageOps.fit(ph, (side, side), Image.LANCZOS, centering=(0.5, 0.35))
+            mask = Image.new("L", (side, side), 0)
+            ImageDraw.Draw(mask).ellipse([0, 0, side - 1, side - 1], fill=255)
+            ring = Image.new("RGBA", (side + 24, side + 24), (0, 0, 0, 0))
+            ImageDraw.Draw(ring).ellipse([0, 0, side + 23, side + 23], fill=GOLD + (255,))
+            img.alpha_composite(ring, ((w - side - 24) // 2, 368))
+            img.paste(ph, ((w - side) // 2, 380), mask)
+        fnt, lines = fit_text(d, name, w - 180, 150, 70, 3)
+        cx, max_amt = w / 2, w - 220
+        lh = int(fnt.size * 1.22)
+        y = y_name
+        for l in lines:
+            draw_mixed(d, (cx, y), l, fnt, GREEN)
+            y += lh
+        if amount_text:
+            af, al = fit_text(d, clean(amount_text), max_amt, 90, 44, 2)
+            y += int(af.size * 0.5)
+            for l in al:
+                draw_mixed(d, (cx, y), l, af, MAROON)
+                y += int(af.size * 1.3)
+    else:
+        if ph:
+            side = 560
+            ph = ImageOps.fit(ph, (side, side), Image.LANCZOS, centering=(0.5, 0.35))
+            mask = Image.new("L", (side, side), 0)
+            ImageDraw.Draw(mask).ellipse([0, 0, side - 1, side - 1], fill=255)
+            ring = Image.new("RGBA", (side + 24, side + 24), (0, 0, 0, 0))
+            ImageDraw.Draw(ring).ellipse([0, 0, side + 23, side + 23], fill=GOLD + (255,))
+            img.alpha_composite(ring, (168, (h - side - 24) // 2))
+            img.paste(ph, (180, (h - side) // 2), mask)
+            cx, max_w = 180 + side + (w - 180 - side) / 2, w - side - 420
+        else:
+            cx, max_w = w / 2, w - 360
+        fnt, lines = fit_text(d, name, max_w, 140, 64, 2)
+        lh = int(fnt.size * 1.22)
+        af, al = (fit_text(d, clean(amount_text), max_w, 70, 40, 2) if amount_text else (None, []))
+        block = lh * len(lines) + (int(af.size * 1.3) * len(al) + int(af.size * 0.5) if af else 0)
+        y = (h - block) / 2
+        for l in lines:
+            draw_mixed(d, (cx, y), l, fnt, GREEN)
+            y += lh
+        if af:
+            y += int(af.size * 0.5)
+            for l in al:
+                draw_mixed(d, (cx, y), l, af, MAROON)
+                y += int(af.size * 1.3)
+    img.convert("RGB").save(path, quality=95)
+    return path
+
+
 def line_card(path, kind, text):
     """সব দাতার নামের পরে একটাই লাইন।"""
     f = config.FORMATS[kind]
