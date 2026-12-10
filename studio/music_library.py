@@ -90,13 +90,16 @@ def segments(moods, durs, max_segments):
     return segs
 
 
-def build(moods, durs, out_path, max_segments, xf=1.5):
+def build(moods, durs, out_path, max_segments, xf=1.5, recent=()):
     """দৃশ্যের মেজাজ অনুযায়ী বাস্তব মিউজিক জুড়ে একটা ট্র্যাক। ফেরত: (path, ব্যবহৃত ট্র্যাকের নাম) বা (None, [])।"""
     import subprocess
     segs = segments(moods, durs, max_segments)
     used, inputs, n = [], [], 0
     for i, (mood, d) in enumerate(segs):
-        name, p = pick(mood, avoid=used)
+        # গত কয়েকটা ভিডিওর বাজনা বাদ; সব বাদ পড়লে শুধু এই ভিডিওতে যা বাজছে সেটুকু বাদ
+        name, p = pick(mood, avoid=list(used) + list(recent))
+        if not p:
+            name, p = pick(mood, avoid=used)
         if not p:
             return None, []
         used.append(name)

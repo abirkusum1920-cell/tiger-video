@@ -218,7 +218,9 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None):
     # ---- মিউজিক আর শব্দ ----
     kd = [durs[i] for i in keep]
     km = [moods[i] for i in keep]
-    mpath, tracks = music_library.build(km, kd, work / "music.wav", max_segments=2 if kind == "short" else 5)
+    recent_tracks = [t for v in load_state("music.json", [])[-5:] for t in v]
+    mpath, tracks = music_library.build(km, kd, work / "music.wav", max_segments=2 if kind == "short" else 5,
+                                        recent=recent_tracks)
     if not mpath:
         mpath = music.make(sum(kd), [], work / "music.wav", seed=int(stamp[-6:]), calm=True)
         tracks = []
@@ -251,6 +253,8 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None):
         st = load_state("angles.json", {})
         st[kind] = (st.get(kind, []) + [ang])[-10:]
         save_state("angles.json", st)
+        if tracks:
+            save_state("music.json", (load_state("music.json", []) + [tracks])[-20:])
     summary(f"### 🎬 তৈরি: {script['title']}\n{'Short' if kind == 'short' else 'বড় ভিডিও'} · {secs:.0f} সেকেন্ড · "
             f"দৃশ্য {len(clips)}টা · গল্প: {script.get('writer')} · কণ্ঠ: {tts.LAST_VOICE}"
             + (f" · দাতার নামের পর্দা: {len(donor_names)} জন" if has_donor else ""))
