@@ -208,9 +208,25 @@ def probe(path):
         return {}
 
 
+def _remux(path):
+    """ফোনে ছোট করা ভিডিওতে (MediaRecorder) অনেক সময় দৈর্ঘ্য লেখা থাকে না — নতুন করে মুড়ে ঠিক করা।"""
+    path = Path(path)
+    tmp = path.with_name(path.stem + ".fix" + (".mkv" if path.suffix.lower() == ".webm" else ".mp4"))
+    r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-fflags", "+genpts", "-i", str(path), "-map", "0:v:0",
+                        "-c", "copy", str(tmp)], capture_output=True)
+    if r.returncode == 0 and tmp.exists() and tmp.stat().st_size > 1000:
+        tmp.replace(path)
+        return True
+    tmp.unlink(missing_ok=True)
+    return False
+
+
 def video_info(path):
     j = probe(path)
     dur = float((j.get("format") or {}).get("duration") or 0)
+    if dur <= 0 and _remux(path):
+        j = probe(path)
+        dur = float((j.get("format") or {}).get("duration") or 0)
     w = h = 0
     rot = 0
     for s in j.get("streams", []):
