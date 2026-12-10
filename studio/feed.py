@@ -95,11 +95,24 @@ def load(test=False):
     return best
 
 
+EXPENSE_KEYS = {"expense_total", "expense_by_category", "balance", "cost", "per_plate", "since_start_balance",
+                "loan_due"}
+
+
+def _strip(x):
+    """খরচ-সংক্রান্ত সব সংখ্যা বাদ — জিনিসের দান (তেল, চাল-ডাল) খাতায় ওঠে না, তাই খাতার খরচ আসল খরচ নয়।"""
+    if isinstance(x, dict):
+        return {k: _strip(v) for k, v in x.items() if k not in EXPENSE_KEYS}
+    if isinstance(x, list):
+        return [_strip(v) for v in x]
+    return x
+
+
 def summary_bn(feed):
-    """AI-এর জন্য খাতার তথ্য — সহজ বাংলা JSON।"""
-    keep = {k: feed.get(k) for k in ("week", "prev_week", "current_week", "month", "fridays", "recent_donors", "projects", "totals",
-                                     "settings")}
-    return json.dumps(keep, ensure_ascii=False, indent=1)
+    """AI-এর জন্য খাতার তথ্য — খরচের অঙ্ক ছাড়া।"""
+    keep = {k: feed.get(k) for k in ("week", "prev_week", "current_week", "month", "fridays", "recent_donors",
+                                     "projects", "settings")}
+    return json.dumps(_strip(keep), ensure_ascii=False, indent=1)
 
 
 def last_friday(feed):
