@@ -296,8 +296,58 @@ def sync(max_new=400):
             print(f"  [Drive] {i + 1}/{len(new)} {it['name']} · {it['kind']} · তারিখ: {it.get('date') or 'পাওয়া যায়নি'}")
         except Exception as e:
             print(f"  [Drive] {it['name']} পড়া গেল না: {str(e)[:150]}")
+    mark_duplicates(cat)
     save_catalog(cat)
     return cat
+
+
+def _dhash(path, size=16):
+    """ছবির 'আঙুলের ছাপ' — একই ছবি আলাদা নামে/আলাদা মাপে উঠলেও মিলে যায়।"""
+    with Image.open(path) as im:
+        im = ImageOps.exif_transpose(im).convert("L").resize((size + 1, size), Image.LANCZOS)
+        px = list(im.getdata())
+    bits = 0
+    for r in range(size):
+        row = px[r * (size + 1):(r + 1) * (size + 1)]
+        for c in range(size):
+            bits = (bits << 1) | (row[c] > row[c + 1])
+    return f"{bits:0{size * size // 4}x}"
+
+
+def mark_duplicates(cat):
+    """ডবল ছবি/ভিডিও খুঁজে 'dup' দাগ দেওয়া — ভিডিওতে একই জিনিস দুবার আসবে না।
+    ছবি: আঙুলের ছাপ প্রায় এক হলে; ভিডিও: সময়, মাপ ও তারিখ এক হলে। আগে ওঠা ফাইলটা থাকে।"""
+    live = [it for it in cat.values() if not it.get("gone") and not it.get("bad") and not it.get("new")]
+    for it in live:
+        it.pop("dup", None)
+        if it["kind"] == "photo" and not it.get("hash"):
+            try:
+                it["hash"] = _dhash(local_path(it) if local_path(it).exists() else download(it["id"], local_path(it)))
+            except Exception:
+                pass
+    keep_ph, keep_vid, n = [], {}, 0
+    for it in live:
+        if it["kind"] == "photo":
+            h = it.get("hash")
+            if not h:
+                continue
+            hv = int(h, 16)
+            twin = next((k for k in keep_ph if bin(hv ^ int(k["hash"], 16)).count("1") <= 12), None)
+            if twin:
+                it["dup"] = twin["name"]
+                n += 1
+            else:
+                keep_ph.append(it)
+        else:
+            key = (round(it.get("dur", 0), 1), it.get("w"), it.get("h"), it.get("date"))
+            if key in keep_vid and it.get("dur"):
+                it["dup"] = keep_vid[key]["name"]
+                n += 1
+            else:
+                keep_vid[key] = it
+    if n:
+        print(f"  [Drive] ডবল পাওয়া গেছে {n}টা — সেগুলো বাদ:",
+              ", ".join(f"{it['name']} (= {it['dup']})" for it in live if it.get("dup")))
 
 
 def capacity(it, shot_sec):
@@ -314,7 +364,8 @@ def pick(cat, shots, shot_sec, prefer_dates=(), seed=0):
     import random
     rnd = random.Random(seed)
     today = datetime.strptime(today_ist(), "%Y-%m-%d")
-    pool = [it for it in cat.values() if not it.get("gone") and not it.get("bad") and not it.get("new")]
+    pool = [it for it in cat.values() if not it.get("gone") and not it.get("bad") and not it.get("new")
+            and not it.get("dup")]
 
     def last_used(it):
         return max(it.get("used") or ["2000-01-01"])
