@@ -35,6 +35,10 @@ def main(folder):
         tags = ["Shorts"] + tags
     tags = ["TIGER Trust", "সিউড়ি"] + tags
 
+    ch = youtube.my_channel()
+    ch_title = str((ch.get("snippet") or {}).get("title", ""))
+    if "tiger" not in ch_title.lower().replace(".", ""):
+        raise youtube.YTError(f"ভুল চ্যানেলের চাবি — এটা \"{ch_title}\" চ্যানেল, TIGER ট্রাস্টের নয়। কিছু আপলোড করা হয়নি।")
     v = youtube.upload(d / "video.mp4", title, desc, tags, privacy=privacy, ai_synthetic=False)
     result = {"video_id": v["id"], "url": v["url"], "asked_privacy": privacy}
     try:
