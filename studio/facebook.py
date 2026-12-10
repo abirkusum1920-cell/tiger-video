@@ -14,7 +14,7 @@ import requests
 
 GRAPH = "https://graph.facebook.com/v21.0"
 # নিরাপত্তা: ভুল পেজের চাবি বসলে অন্য পেজে যেন কিছু পোস্ট না হয়
-PAGE_ID = os.environ.get("FB_PAGE_ID", "").strip()
+PAGE_ID = os.environ.get("FB_PAGE_ID", "").strip() or "738312756021988"   # আশার আলো বীরভূম
 
 
 class FBError(RuntimeError):
