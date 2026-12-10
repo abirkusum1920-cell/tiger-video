@@ -22,7 +22,27 @@ import json
 import os
 import re
 
+import requests
+
 from . import media
+
+# খাতার সারাংশ রাখা হয় Supabase-এর tiger-collection প্রজেক্টের আলাদা টেবিলে (শুধু পড়ার চাবি — এটা গোপন নয়)
+SUPA_URL = os.environ.get("FEED_SUPABASE_URL", "https://vtdbiaqelymjrdtajvdc.supabase.co")
+SUPA_KEY = os.environ.get("FEED_SUPABASE_KEY", "sb_publishable_hMFryXIeYrHvJZVd1rfb4g_X3w4Xe47")
+
+
+def from_supabase():
+    r = requests.get(f"{SUPA_URL}/rest/v1/tiger_video_feed", timeout=30,
+                     params={"select": "data,updated_at", "id": "eq.latest"},
+                     headers={"apikey": SUPA_KEY, "Authorization": f"Bearer {SUPA_KEY}"})
+    r.raise_for_status()
+    rows = r.json()
+    if not rows:
+        raise RuntimeError("Supabase-এ খাতার তথ্য এখনো আসেনি")
+    d = rows[0]["data"]
+    if isinstance(d, str):
+        d = json.loads(d)
+    return d, f"Supabase (আপডেট: {rows[0].get('updated_at', '')[:16]})"
 
 SAMPLE = {
     "generated_at": "TEST",
@@ -54,6 +74,10 @@ def load(test=False):
     path = os.environ.get("FEED_FILE", "").strip()
     if path and os.path.exists(path):
         return json.load(open(path, encoding="utf-8")), path
+    try:
+        return from_supabase()
+    except Exception as e:
+        print(f"  [খাতা] Supabase থেকে পাওয়া গেল না ({str(e)[:150]}) — Drive-এ খোঁজা হচ্ছে")
     files = [f for f in media.list_folder() if not f["folder"] and re.match(r"tiger-feed.*\.json$", f["name"], re.I)]
     if not files:
         raise RuntimeError("Drive ফোল্ডারে খাতার তথ্য (tiger-feed.json) পাওয়া যায়নি। "
@@ -73,7 +97,7 @@ def load(test=False):
 
 def summary_bn(feed):
     """AI-এর জন্য খাতার তথ্য — সহজ বাংলা JSON।"""
-    keep = {k: feed.get(k) for k in ("week", "prev_week", "month", "fridays", "recent_donors", "projects", "totals",
+    keep = {k: feed.get(k) for k in ("week", "prev_week", "current_week", "month", "fridays", "recent_donors", "projects", "totals",
                                      "settings")}
     return json.dumps(keep, ensure_ascii=False, indent=1)
 

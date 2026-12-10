@@ -3,6 +3,7 @@ import json
 import random
 
 from . import config, feed as feedmod, gemini
+from . import media
 from .media import bn_date, bn_num
 
 # কোন ধরনের গল্প — পালা করে, যাতে রোজ একই কথা না হয়
@@ -64,6 +65,13 @@ RULES = """খুব জরুরি নিয়ম:
 ৮. 'সিউড়ি' বলবে; সাঁইথিয়ার কথা বলবে না।"""
 
 
+def _span(w):
+    w = w or {}
+    if not w.get("from"):
+        return "তারিখ নেই"
+    return f"{bn_date(w['from'], False)} থেকে {bn_date(w['to'], False)}"
+
+
 def _prompt(kind, angle, feed, donor_names, donor_secs):
     f = config.FORMATS[kind]
     lo, hi = f["scenes"]
@@ -89,6 +97,10 @@ def _prompt(kind, angle, feed, donor_names, donor_secs):
 
 খাতার তথ্য (আসল, T.I.G.E.R AI হিসাব অ্যাপ থেকে; টাকা রুপিতে; balance ঋণাত্মক মানে ঘাটতি):
 {feedmod.summary_bn(feed)}
+
+সময় বোঝার নিয়ম: আজ {bn_date(media.today_ist())}। ট্রাস্টের সপ্তাহ শনিবার থেকে শুক্রবার।
+"week" = সবচেয়ে সাম্প্রতিক পুরো সপ্তাহ ({_span(feed.get("week"))}), "prev_week" = তার আগের সপ্তাহ, "current_week" = চলতি সপ্তাহ (এখনো শেষ হয়নি)।
+তারিখ ধরে ঠিক শব্দ বলবে — যেমন "গত শুক্রবার", "গত সপ্তাহে"। তথ্য পুরোনো হলে তারিখ উল্লেখ করে বলবে, "এই সপ্তাহে" বলবে না।
 
 শুধু একটা JSON দাও:
 {{
