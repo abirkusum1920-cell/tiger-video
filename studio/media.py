@@ -133,6 +133,26 @@ def download(fid, dest):
     raise RuntimeError(f"ডাউনলোড হল না ({last})")
 
 
+PART_RE = re.compile(r"^(.+\.\w{2,4})\.part(\d{2,3})of(\d{2,3})$", re.I)
+
+
+def fetch(it):
+    """ফাইল হাতে আনা — টুকরো করা ভিডিও হলে সব টুকরো নামিয়ে জোড়া লাগানো।"""
+    dest = local_path(it)
+    if not it.get("parts"):
+        return download(it["id"], dest)
+    if dest.exists() and dest.stat().st_size > 1000:
+        return dest
+    tmp = dest.with_suffix(dest.suffix + ".joining")
+    with open(tmp, "wb") as out:
+        for k, pid in enumerate(it["parts"], 1):
+            pp = download(pid, CACHE / f"part-{pid}.bin")
+            out.write(Path(pp).read_bytes())
+            Path(pp).unlink(missing_ok=True)
+    tmp.rename(dest)
+    return dest
+
+
 def download_text(fid):
     r = requests.get("https://drive.usercontent.google.com/download",
                      params={"id": fid, "export": "download", "confirm": "t"}, headers=UA, timeout=60)
@@ -256,7 +276,21 @@ def sync(max_new=400):
     files = list_folder()
     names_seen = {}
     live = set()
+    # অ্যাপ থেকে বড় ভিডিও টুকরো করে ওঠে: VID_….mp4.part01of07 — সব টুকরো এলে জোড়া লাগিয়ে একটা ভিডিও
+    pieces = {}
     for f in files:
+        m = PART_RE.match(f["name"]) if not f["folder"] else None
+        if m:
+            pieces.setdefault(m.group(1), {})[int(m.group(2))] = (f["id"], int(m.group(3)))
+    joined = []
+    for base, d in pieces.items():
+        n = next(iter(d.values()))[1]
+        if set(d) != set(range(1, n + 1)) or any(v[1] != n for v in d.values()):
+            print(f"  [Drive] {base}: {len(d)}/{n} টুকরো এসেছে — বাকিগুলো এলে ব্যবহার হবে")
+            continue
+        joined.append({"id": "parts-" + base, "name": base, "folder": False,
+                       "parts": [d[i][0] for i in range(1, n + 1)]})
+    for f in [x for x in files if not PART_RE.match(x["name"])] + joined:
         if f["folder"]:
             continue
         ext = Path(f["name"]).suffix.lower()
@@ -271,13 +305,15 @@ def sync(max_new=400):
         live.add(f["id"])
         if f["id"] not in cat:
             cat[f["id"]] = {"id": f["id"], "name": f["name"], "kind": kind, "used": [], "new": True}
+        if f.get("parts"):
+            cat[f["id"]]["parts"] = f["parts"]
     for fid, it in cat.items():
         it["gone"] = fid not in live
     new = [it for it in cat.values() if it.get("new") and not it.get("gone")]
     print(f"  [Drive] মোট {len(live)}টা ছবি/ভিডিও · নতুন {len(new)}টা")
     for i, it in enumerate(new[:max_new]):
         try:
-            p = download(it["id"], local_path(it))
+            p = fetch(it)
             if it["kind"] == "photo":
                 it["date"] = photo_date(p) or date_from_name(it["name"])
                 try:
@@ -322,7 +358,7 @@ def mark_duplicates(cat):
         it.pop("dup", None)
         if it["kind"] == "photo" and not it.get("hash"):
             try:
-                it["hash"] = _dhash(local_path(it) if local_path(it).exists() else download(it["id"], local_path(it)))
+                it["hash"] = _dhash(local_path(it) if local_path(it).exists() else fetch(it))
             except Exception:
                 pass
     keep_ph, keep_vid, n = [], {}, 0
@@ -433,7 +469,7 @@ def mark_used(cat, ids, day=None):
 def prepare(entry):
     """ব্যবহারের আগে ফাইল হাতে আনা। ফেরত: (path, kind)।"""
     it = entry["item"]
-    p = download(it["id"], local_path(it))
+    p = fetch(it)
     if it["kind"] == "photo":
         return normalize_photo(p, it), "photo"
     return p, "video"
