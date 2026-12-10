@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 
 import requests
 
-from . import config, feed as feedmod, gemini, media
+from . import config, feed as feedmod, gemini, media, review
 from .media import bn_date, bn_num
 
 FEATURED = "featured.json"
@@ -137,7 +137,9 @@ RULES = """নিয়ম:
 ৭. ফোন নম্বর লিখবে: ৯৮৩২৮ ৯৯৩০৯। কোনো ইমোজি, # বা * নয়। ছোট ছোট বাক্য — কণ্ঠে পড়া হবে।
 ৮. নামের সঙ্গে মহাশয়/মহাশয়া, শ্রী/শ্রীমতী বা অন্য কোনো সম্বোধন যোগ করবে না — নাম দেখে কে পুরুষ কে মহিলা আন্দাজ করবে না।
 ৯. দাতার নাম সবসময় ঠিক 'নাম' ঘরে যেমন লেখা, পুরোটা — পরিচয়ের লেখায় নাম অন্যভাবে (ছোট করে বা অন্য পদবিতে) থাকলেও 'নাম' ঘরেরটাই বলবে।
-১০. পরিচয়ের লেখায় বানান ভুল থাকলে ঠিক বানানে বলবে, কিন্তু অর্থ একটুও বদলাবে না।"""
+১০. পরিচয়ের লেখায় বানান ভুল থাকলে ঠিক বানানে বলবে, কিন্তু অর্থ একটুও বদলাবে না।
+১১. যাঁরা খেয়েছেন বা দাতার পরিবার — তাঁদের মনের ভাব, কান্না, হাসি, আশীর্বাদ বা কৃতজ্ঞতার কথা পরিচয়ে না থাকলে বানাবে না।
+১২. "ঐতিহাসিক", "অভূতপূর্ব", "অঝোর ধারায়" ধরনের বাড়াবাড়ি শব্দ নয়। প্রতিটা শব্দের বানান ঠিক হবে — অর্থহীন বা ভুল শব্দ নয়।"""
 
 
 def write(kind, donors, data, profiles):
@@ -148,6 +150,8 @@ def write(kind, donors, data, profiles):
 পর্দায় একে একে প্রতিটা দাতার নাম, দানের অঙ্ক আর (থাকলে) ছবি দেখানো হবে।
 
 {RULES}
+
+{review.lessons_text()}
 
 ট্রাস্টের তথ্য:
 {trust}
@@ -170,6 +174,8 @@ def write(kind, donors, data, profiles):
 
 {RULES}
 
+{review.lessons_text()}
+
 ট্রাস্টের তথ্য:
 {trust}
 
@@ -188,6 +194,11 @@ def write(kind, donors, data, profiles):
    "donor" মানে সেই দৃশ্যে দাতার নাম/ছবির পর্দা (৪–৬টা দৃশ্যে, যেখানে তাঁর কথা বলা হচ্ছে); বাকি "footage"। মোট ৬৫০–৯৫০ শব্দ।
 "closing": শেষের ৩–৪ বাক্য: থালাপিছু ৫০–৬০ টাকা, আপনিও এভাবে একটা শুক্রবারের খাবার দিতে পারেন — দানের অনুরোধ, ফোন/PhonePe ৯৮৩২৮ ৯৯৩০৯,
    ফলো করার অনুরোধ, শেষ বাক্য "মানুষের পাশে, মানুষের জন্য।"}}"""
+    if kind == "short":
+        facts_text = json.dumps(facts, ensure_ascii=False, indent=1)
+    else:
+        facts_text = (json.dumps(_donor_facts(d, profiles), ensure_ascii=False, indent=1)
+                      + "\nদানের পরের শুক্রবার: " + json.dumps(fr, ensure_ascii=False))
     try:
         text, _ = gemini.generate(prompt, json_mode=True, temperature=0.8)
         s = gemini.parse_json(text)
@@ -209,6 +220,7 @@ def write(kind, donors, data, profiles):
         out = {"title": str(s.get("title") or "").strip(), "thumb_text": str(s.get("thumb_text") or "").strip(),
                "description": str(s.get("description") or "").strip(), "tags": [str(t) for t in s.get("tags") or []],
                "scenes": scenes, "closing": closing, "writer": "gemini"}
+        out = review.check(out, facts_text, kind)
     except Exception as e:
         print(f"  [দাতা-গল্প] AI দিয়ে হল না ({str(e)[:150]}) — সহজ গল্প")
         out = template(kind, donors, data, profiles)

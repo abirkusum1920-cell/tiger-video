@@ -2,7 +2,7 @@
 import json
 import random
 
-from . import config, feed as feedmod, gemini
+from . import review, config, feed as feedmod, gemini
 from . import media
 from .media import bn_date, bn_num
 
@@ -66,7 +66,9 @@ RULES = """খুব জরুরি নিয়ম:
 ৯. খরচের কোনো মোট অঙ্ক, খাত অনুযায়ী খরচ, ঘাটতি বা ব্যালান্স — কখনো বলবে না (জিনিসের দান খাতায় ওঠে না, তাই খাতার খরচ আসল খরচ নয়)।
 ১২. মেনু ঠিক যেমন খাতায় লেখা, তেমনই বলবে — কোনো পদ যোগ করবে না, পদের নাম বদলাবে না, বিশেষণ দিয়ে নতুন জিনিস বানাবে না।
 ১১. মাছ, মাংস, ডিমের কথা কখনো বলবে না — এখানে খাবার সবসময় নিরামিষ। বিশেষ পদের উদাহরণ দিতে হলে শুধু পনির, পোস্ত, দই, মিষ্টি, পায়েস।
-১০. প্রতিটা ভিডিওতে অন্তত একবার বলবে: সাধারণভাবে একটা থালায় ৫০ থেকে ৬০ টাকা খরচ পড়ে; কেউ বাড়তি কিছু খাওয়াতে চাইলে খরচ সেই অনুযায়ী বাড়ে।"""
+১০. প্রতিটা ভিডিওতে অন্তত একবার বলবে: সাধারণভাবে একটা থালায় ৫০ থেকে ৬০ টাকা খরচ পড়ে; কেউ বাড়তি কিছু খাওয়াতে চাইলে খরচ সেই অনুযায়ী বাড়ে।
+১৩. যাঁরা খেয়েছেন বা যাঁরা দান করেছেন — তাঁদের মনের ভাব, কান্না, হাসি, আশীর্বাদ বা কৃতজ্ঞতার কথা তথ্যে না থাকলে বানাবে না।
+১৪. "ঐতিহাসিক", "অভূতপূর্ব", "অঝোর ধারায়" ধরনের বাড়াবাড়ি শব্দ নয়। প্রতিটা শব্দের বানান ঠিক হবে — অর্থহীন বা ভুল শব্দ নয়।"""
 
 
 def _span(w):
@@ -95,6 +97,8 @@ def _prompt(kind, angle, feed, donor_names, donor_secs):
 এবারের বিষয়: {ANGLES[kind][angle]}
 
 {RULES}
+
+{review.lessons_text()}
 
 ট্রাস্টের তথ্য:
 {chr(10).join('- ' + x for x in config.TRUST_FACTS)}
@@ -140,6 +144,11 @@ def write(kind, angle, feed, donor_names=(), donor_secs=0):
                "scenes": scenes, "closing": closing, "writer": "gemini"}
         if donor_names:
             out["donor_praise"] = str(s.get("donor_praise") or "").strip() or donor_template(donor_names, feed)
+        out = review.check(out, feedmod.summary_bn(feed) + ("\nদাতাদের নাম: " + ", ".join(donor_names) if donor_names else ""), kind)
+        if "৯৮৩২৮" not in out["closing"]:
+            out["closing"] = fixed_closing(feed)
+        if "৫০" not in out["closing"]:
+            out["closing"] = PLATE_LINE + " " + out["closing"]
         return finish(out, kind, angle, feed)
     except Exception as e:
         print(f"  [গল্প] AI দিয়ে লেখা হল না ({str(e)[:200]}) — খাতার তথ্য দিয়ে তৈরি সহজ গল্প ব্যবহার হচ্ছে")
