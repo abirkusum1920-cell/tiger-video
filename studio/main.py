@@ -78,7 +78,7 @@ def fit_lengths(kind, voice_durs, n_body, protect=()):
     return durs, tempo, keep
 
 
-def make(kind="auto", angle="", test=False, voice="male", out_root=None, donor_test=False):
+def make(kind="auto", angle="", test=False, voice="male", out_root=None, donor_test=False, preview=False):
     kind = pick_kind(kind)
     fmt = config.FORMATS[kind]
     stamp = datetime.now(media.IST).strftime("%Y%m%d-%H%M%S")
@@ -282,7 +282,7 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None, donor_t
     desc = script["description"] + (f"\n\n{credit}" if credit else "")
     info = {"title": script["title"], "description": desc, "tags": script["tags"], "kind": kind,
             "angle": ang, "writer": script.get("writer"), "voice": tts.LAST_VOICE, "seconds": round(secs, 1),
-            "donor_cards": donor_names if has_donor else [], "honoured": [d["name"] for d in honour], "shots": shot_log, "test": bool(test or data.get("test")),
+            "donor_cards": donor_names if has_donor else [], "honoured": [d["name"] for d in honour], "shots": shot_log, "test": bool(test or preview or data.get("test")),
             "feed_time": data.get("generated_at"), "made_at": stamp, "media_ids": sorted(set(used_ids))}
     (out / "info.json").write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding="utf-8")
     script_md = [f"# {script['title']}", "", f"ধরন: {kind} · বিষয়: {ang} · {secs:.1f} সেকেন্ড", ""]
@@ -313,9 +313,10 @@ if __name__ == "__main__":
     ap.add_argument("--voice", default="male")
     ap.add_argument("--test", action="store_true")
     ap.add_argument("--donor", action="store_true", help="পরীক্ষা: দাতা সম্মান ভিডিও")
+    ap.add_argument("--preview", action="store_true", help="আসল খাতার তথ্যে নমুনা ভিডিও — হিসাবে ধরা হবে না")
     a = ap.parse_args()
     try:
-        o = make(a.kind, a.angle, a.test, a.voice, donor_test=a.donor)
+        o = make(a.kind, a.angle, a.test, a.voice, donor_test=a.donor, preview=a.preview)
         print("OUT=" + str(o))
         gh = os.environ.get("GITHUB_ENV")
         if gh:

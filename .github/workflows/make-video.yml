@@ -19,6 +19,10 @@ on:
         description: "পরীক্ষা (নমুনা তথ্য, কোথাও পোস্ট হবে না)"
         type: boolean
         default: false
+      preview:
+        description: "আসল খাতার তথ্যে নমুনা ভিডিও (পোস্ট হবে না, হিসাবে ধরা হবে না)"
+        type: boolean
+        default: false
       donor_test:
         description: "পরীক্ষা: দাতা সম্মান ভিডিও (নমুনা দাতা)"
         type: boolean
@@ -45,6 +49,7 @@ jobs:
     timeout-minutes: 300
     env:
       TEST: ${{ github.event_name == 'workflow_dispatch' && inputs.test && '1' || '' }}
+      PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.preview && '1' || '' }}
       POST: ${{ (github.event_name == 'schedule' || inputs.post) && '1' || '' }}
     steps:
       - uses: actions/checkout@v4
@@ -78,7 +83,7 @@ jobs:
           DONOR_TEST: ${{ inputs.test && inputs.donor_test && '1' || '' }}
         run: |
           set -o pipefail
-          python -u -m studio.main --kind "${IN_KIND:-auto}" --angle "$IN_ANGLE" ${TEST:+--test} ${DONOR_TEST:+--donor} 2>&1 | tee run.log
+          python -u -m studio.main --kind "${IN_KIND:-auto}" --angle "$IN_ANGLE" ${TEST:+--test} ${PREVIEW:+--preview} ${DONOR_TEST:+--donor} 2>&1 | tee run.log
 
       - name: ফোন থেকে দেখার জন্য Releases-এ রাখা
         env:
@@ -94,7 +99,7 @@ jobs:
           echo "📥 ভিডিও: ${{ github.server_url }}/${{ github.repository }}/releases/tag/$TAG" >> $GITHUB_STEP_SUMMARY
 
       - name: সন্ধ্যা ৭টা পর্যন্ত অপেক্ষা
-        if: env.POST == '1' && env.TEST != '1' && !inputs.post_now
+        if: env.POST == '1' && env.TEST != '1' && env.PREVIEW != '1' && !inputs.post_now
         run: |
           NOW=$(TZ=Asia/Kolkata date +%s)
           TGT=$(TZ=Asia/Kolkata date -d "today 19:00" +%s)
@@ -102,7 +107,7 @@ jobs:
           if [ $W -gt 0 ] && [ $W -lt 14000 ]; then echo "⏳ ৭টা পর্যন্ত $W সেকেন্ড অপেক্ষা"; sleep $W; fi
 
       - name: YouTube-এ পোস্ট
-        if: env.POST == '1' && env.TEST != '1'
+        if: env.POST == '1' && env.TEST != '1' && env.PREVIEW != '1'
         continue-on-error: true
         env:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
@@ -114,7 +119,7 @@ jobs:
           python -u -m studio.publish "$OUT_DIR"
 
       - name: Facebook পেজে পোস্ট
-        if: env.POST == '1' && env.TEST != '1'
+        if: env.POST == '1' && env.TEST != '1' && env.PREVIEW != '1'
         continue-on-error: true
         env:
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
@@ -124,7 +129,7 @@ jobs:
           python -u -m studio.facebook "$OUT_DIR"
 
       - name: Instagram-এ পোস্ট (শুধু Short)
-        if: env.POST == '1' && env.TEST != '1'
+        if: env.POST == '1' && env.TEST != '1' && env.PREVIEW != '1'
         continue-on-error: true
         env:
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
