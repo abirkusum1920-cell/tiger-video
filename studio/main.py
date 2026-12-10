@@ -1,0 +1,277 @@
+"""একটা ভিডিও তৈরি: খাতা → গল্প → কণ্ঠ → নিজের ছবি/ভিডিও → মিউজিক → MP4 + থাম্বনেইল + তথ্য।
+
+ব্যবহার: python -m studio.main --kind auto|short|long [--angle X] [--test]
+"""
+import argparse
+import json
+import math
+import os
+import random
+import shutil
+import sys
+from datetime import datetime
+from pathlib import Path
+
+from . import config, feed as feedmod, media, music, music_library, render, tts, writer
+
+SINGLE_LINES = ["আপনার দানে ভরে উঠছে অসহায়ের থালা", "আপনার ভালোবাসায় জ্বলছে শুক্রবারের উনুন",
+                "আপনার দানে একবেলা পেট ভরল অনেকের", "আপনার মতো মানুষই আমাদের শক্তি"]
+
+
+def load_state(name, default):
+    try:
+        return json.loads((config.STATE / name).read_text(encoding="utf-8"))
+    except Exception:
+        return default
+
+
+def save_state(name, data):
+    config.STATE.mkdir(exist_ok=True)
+    (config.STATE / name).write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def pick_kind(kind):
+    if kind in ("short", "long"):
+        return kind
+    vids = [v for v in load_state("videos.json", []) if not v.get("test")]
+    last = vids[-1]["kind"] if vids else "long"
+    return "long" if last == "short" else "short"
+
+
+def summary(text):
+    p = os.environ.get("GITHUB_STEP_SUMMARY")
+    if p:
+        with open(p, "a", encoding="utf-8") as f:
+            f.write(text + "\n")
+    print(text)
+
+
+def fit_lengths(kind, voice_durs, n_body):
+    """দৈর্ঘ্য নিয়মের মধ্যে রাখা। ফেরত: (scene_durs, tempo, keep_indexes)"""
+    f = config.FORMATS[kind]
+    gap = 0.35 if kind == "short" else 0.55
+    tail = 1.8
+    keep = list(range(len(voice_durs)))
+    tempo = 1.0
+    total = sum(voice_durs) + gap * len(voice_durs) + tail
+    if total > f["max_sec"] - 1:
+        tempo = min(1.12, total / (f["max_sec"] - 1))
+    durs = [d / tempo + gap for d in voice_durs]
+    while sum(durs[i] for i in keep) + tail > f["max_sec"] - 0.5 and n_body > 3:
+        # মাঝখানের দৃশ্য বাদ (প্রথম দুটো আর শেষের অংশ থাকে)
+        body = [i for i in keep if i < n_body]
+        if len(body) <= 3:
+            break
+        keep.remove(body[len(body) // 2 + 1] if len(body) > 4 else body[-1])
+    total = sum(durs[i] for i in keep) + tail
+    if total < f["min_sec"]:
+        body = [i for i in keep if i < n_body]
+        extra = min((f["min_sec"] - total + 0.5) / max(1, len(body)), 1.5 if kind == "short" else 2.0)
+        for i in body:
+            durs[i] += extra
+    durs[keep[-1]] += tail
+    return durs, tempo, keep
+
+
+def make(kind="auto", angle="", test=False, voice="male", out_root=None):
+    kind = pick_kind(kind)
+    fmt = config.FORMATS[kind]
+    stamp = datetime.now(media.IST).strftime("%Y%m%d-%H%M%S")
+    out = Path(out_root or config.OUT) / f"{stamp}-{kind}"
+    work = config.WORK / stamp
+    out.mkdir(parents=True, exist_ok=True)
+    work.mkdir(parents=True, exist_ok=True)
+    render.check_text_engine()
+    print(f"🎬 ধরন: {'Short' if kind == 'short' else 'বড় ভিডিও'}")
+
+    data, src = feedmod.load(test=test)
+    print(f"📒 খাতার তথ্য: {src} ({data.get('generated_at')})")
+
+    cat = media.sync()
+    shot_sec = 5.0 if kind == "short" else 7.0
+    target = 55 if kind == "short" else 450
+    shots_needed = int(target / shot_sec) + 2
+    lf = feedmod.last_friday(data) or {}
+    prefer = [lf.get("date")] if lf.get("date") else []
+    fresh, old = media.pick(cat, shots_needed, shot_sec, prefer_dates=prefer, seed=int(stamp[:8]))
+    print(f"🖼️ নতুন (সম্প্রতি ব্যবহার হয়নি) দৃশ্য: {len(fresh)} · দরকার প্রায় {shots_needed}")
+    if not fresh and not old:
+        raise RuntimeError("Drive ফোল্ডারে ব্যবহারযোগ্য কোনো ছবি/ভিডিও নেই")
+
+    donor_names = []
+    if len(fresh) < shots_needed:
+        donor_names = feedmod.week_donors(data, limit=4 if kind == "short" else 24)
+        if donor_names:
+            print(f"🙏 ছবি কম — দাতাদের নামের পর্দা থাকবে ({len(donor_names)} জন)")
+    donor_secs = round(len(donor_names) * (3.0 if kind == "short" else 3.4) + (4 if len(donor_names) > 1 else 0))
+
+    recent = load_state("angles.json", {}).get(kind, [])
+    ang = writer.choose_angle(kind, data, recent, angle)
+    print(f"✍️ গল্পের বিষয়: {ang}")
+    script = writer.write(kind, ang, data, donor_names, donor_secs)
+
+    texts = [s["text"] for s in script["scenes"]]
+    moods = [s.get("mood", "hopeful") for s in script["scenes"]]
+    n_body = len(texts)
+    has_donor = bool(donor_names and script.get("donor_praise"))
+    if has_donor:
+        texts.append(script["donor_praise"])
+        moods.append("uplifting")
+    texts.append(script["closing"])
+    moods.append("hopeful")
+
+    vfiles, vdurs = tts.speak_all(texts, voice, work, chunk=9 if kind == "short" else 8)
+    durs, tempo, keep = fit_lengths(kind, vdurs, n_body)
+    print(f"🔊 কণ্ঠ: {tts.LAST_VOICE} · মোট {sum(durs[i] for i in keep):.1f} সে. (গতি ×{tempo:.2f})")
+
+    # ---- দৃশ্য সাজানো ----
+    pool = fresh + old
+    rnd = random.Random(stamp)
+    used_ids, clips, shot_log = [], [], []
+    thumb_src = None
+    k = 0
+
+    def next_media():
+        nonlocal pool
+        if not pool:
+            pool = fresh + old
+            rnd.shuffle(pool)
+        return pool.pop(0)
+
+    def media_shot(dur, tries=0):
+        nonlocal k, thumb_src
+        e = next_media()
+        it = e["item"]
+        try:
+            path, mk = media.prepare(e)
+        except Exception as ex:
+            print(f"  ⚠️ {it['name']} আনা গেল না ({str(ex)[:100]}) — পরেরটা")
+            if tries >= 6:
+                raise RuntimeError("পরপর কয়েকটা ছবি/ভিডিও Drive থেকে আনা গেল না") from ex
+            return media_shot(dur, tries + 1)
+        clip = work / f"c{k:03d}.mp4"
+        ov = None
+        if it.get("date"):
+            ov = render.date_png(work / f"d{k:03d}.png", kind, media.bn_date(it["date"]))
+        if mk == "video":
+            sd = float(it.get("dur") or render.duration(path))
+            cap = media.capacity(it, shot_sec)
+            span = max(0.0, sd - dur)
+            off = min(span, span * e["part"] / max(1, cap - 1)) if cap > 1 else rnd.uniform(0, min(span, 4))
+            render.video_clip(path, dur, kind, clip, off, ov, sd)
+        else:
+            render.photo_clip(path, dur, kind, clip, k, ov, work)
+            if thumb_src is None:
+                thumb_src = path
+        used_ids.append(it["id"])
+        shot_log.append({"file": it["name"], "date": it.get("date"), "sec": round(dur, 2)})
+        k += 1
+        return clip
+
+    body_keep = [i for i in keep if i < n_body]
+    for i in keep:
+        d = durs[i]
+        if i < n_body:
+            n = max(1, round(d / shot_sec))
+            for j in range(n):
+                c = media_shot(d / n)
+                if c:
+                    clips.append(c)
+        elif has_donor and i == n_body:
+            served = (lf or {}).get("served")
+            if len(donor_names) == 1:
+                png = render.donor_card(work / f"n{k:03d}.jpg", kind, donor_names[0], rnd.choice(SINGLE_LINES))
+                clips.append(render.still_clip(png, d, kind, work / f"c{k:03d}.mp4"))
+                k += 1
+            else:
+                last_line = (f"আপনাদের মতো দাতাদের জন্যই ভরে উঠেছে {media.bn_num(served)} মানুষের থালা" if served
+                             else "আপনাদের মতো দাতাদের জন্যই ভরে উঠছে অসহায় মানুষের থালা")
+                tail = min(4.5, d * 0.3)
+                each = (d - tail) / len(donor_names)
+                for nm in donor_names:
+                    png = render.donor_card(work / f"n{k:03d}.jpg", kind, nm)
+                    clips.append(render.still_clip(png, each, kind, work / f"c{k:03d}.mp4", fade_in=0.2))
+                    k += 1
+                png = render.line_card(work / f"n{k:03d}.jpg", kind, last_line)
+                clips.append(render.still_clip(png, tail, kind, work / f"c{k:03d}.mp4"))
+                k += 1
+        else:  # শেষের দানের ডাক
+            logo_t = min(4.5, d * 0.4)
+            num_t = min(4.0, max(0.0, d - logo_t))
+            pre = max(0.0, d - logo_t - num_t)
+            if pre >= 1.5:
+                n = max(1, round(pre / shot_sec))
+                for j in range(n):
+                    c = media_shot(pre / n)
+                    if c:
+                        clips.append(c)
+            else:
+                num_t += pre
+            if num_t > 0.2:
+                png = render.end_card(work / f"e{k:03d}.jpg", kind, with_logo=False)
+                clips.append(render.still_clip(png, num_t, kind, work / f"c{k:03d}.mp4", zoom=False))
+                k += 1
+            png = render.end_card(work / f"e{k:03d}.jpg", kind, with_logo=True)
+            clips.append(render.still_clip(png, logo_t, kind, work / f"c{k:03d}.mp4", fade_in=0.5, zoom=False))
+            k += 1
+
+    # ---- মিউজিক আর শব্দ ----
+    kd = [durs[i] for i in keep]
+    km = [moods[i] for i in keep]
+    mpath, tracks = music_library.build(km, kd, work / "music.wav", max_segments=2 if kind == "short" else 5)
+    if not mpath:
+        mpath = music.make(sum(kd), [], work / "music.wav", seed=int(stamp[-6:]), calm=True)
+        tracks = []
+    audio = render.build_audio([vfiles[i] for i in keep], kd, mpath, work / "audio.m4a", work, tempo=tempo)
+    video = render.concat_video(clips, audio, out / "video.mp4", work)
+    secs = render.duration(video)
+
+    # ---- থাম্বনেইল ----
+    if thumb_src is None:
+        frame = work / "frame.jpg"
+        render.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", "1.5", "-i", video, "-frames:v", "1", frame])
+        thumb_src = frame
+    render.thumbnail(thumb_src, script.get("thumb_text") or script["title"], out / "thumbnail.jpg",
+                     vertical=(kind == "short"))
+
+    credit = music_library.credit_line(tracks)
+    desc = script["description"] + (f"\n\n{credit}" if credit else "")
+    info = {"title": script["title"], "description": desc, "tags": script["tags"], "kind": kind,
+            "angle": ang, "writer": script.get("writer"), "voice": tts.LAST_VOICE, "seconds": round(secs, 1),
+            "donor_cards": donor_names if has_donor else [], "shots": shot_log, "test": bool(test or data.get("test")),
+            "feed_time": data.get("generated_at"), "made_at": stamp, "media_ids": sorted(set(used_ids))}
+    (out / "info.json").write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding="utf-8")
+    script_md = [f"# {script['title']}", "", f"ধরন: {kind} · বিষয়: {ang} · {secs:.1f} সেকেন্ড", ""]
+    for n, i in enumerate(keep):
+        script_md.append(f"{n + 1}. ({moods[i]}) {texts[i]}")
+    (out / "script_bn.md").write_text("\n".join(script_md), encoding="utf-8")
+
+    if not info["test"]:
+        media.mark_used(cat, used_ids)
+        st = load_state("angles.json", {})
+        st[kind] = (st.get(kind, []) + [ang])[-10:]
+        save_state("angles.json", st)
+    summary(f"### 🎬 তৈরি: {script['title']}\n{'Short' if kind == 'short' else 'বড় ভিডিও'} · {secs:.0f} সেকেন্ড · "
+            f"দৃশ্য {len(clips)}টা · গল্প: {script.get('writer')} · কণ্ঠ: {tts.LAST_VOICE}"
+            + (f" · দাতার নামের পর্দা: {len(donor_names)} জন" if has_donor else ""))
+    shutil.rmtree(work, ignore_errors=True)
+    return out
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--kind", default="auto")
+    ap.add_argument("--angle", default="")
+    ap.add_argument("--voice", default="male")
+    ap.add_argument("--test", action="store_true")
+    a = ap.parse_args()
+    try:
+        o = make(a.kind, a.angle, a.test, a.voice)
+        print("OUT=" + str(o))
+        gh = os.environ.get("GITHUB_ENV")
+        if gh:
+            with open(gh, "a") as f:
+                f.write(f"OUT_DIR={o}\n")
+    except Exception as e:
+        summary(f"### ❌ ভিডিও তৈরি হয়নি\n{e}")
+        raise

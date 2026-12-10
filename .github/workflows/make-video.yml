@@ -1,0 +1,139 @@
+name: "🎬 TIGER ভিডিও তৈরি ও পোস্ট"
+
+on:
+  schedule:
+    # রোজ বিকেল ৪টে (ভারত) তৈরি শুরু — সন্ধ্যা ৭টায় পোস্ট
+    - cron: "30 10 * * *"
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: "ধরন (auto = একদিন Short, একদিন বড়)"
+        type: choice
+        options: [auto, short, long]
+        default: auto
+      angle:
+        description: "গল্পের বিষয় (খালি = নিজে বেছে নেবে)"
+        type: string
+        default: ""
+      test:
+        description: "পরীক্ষা (নমুনা তথ্য, কোথাও পোস্ট হবে না)"
+        type: boolean
+        default: false
+      post:
+        description: "YouTube / Facebook / Instagram-এ পোস্ট করবে"
+        type: boolean
+        default: true
+      post_now:
+        description: "সন্ধ্যা ৭টা পর্যন্ত অপেক্ষা না করে তৈরি হলেই পোস্ট"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tiger-video
+  cancel-in-progress: false
+
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      TEST: ${{ github.event_name == 'workflow_dispatch' && inputs.test && '1' || '' }}
+      POST: ${{ (github.event_name == 'schedule' || inputs.post) && '1' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: যন্ত্রপাতি (ffmpeg, বাংলা ফন্ট)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-noto-core libraqm0 > /dev/null
+          fc-list :lang=bn family | head -3
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: মিউজিক ক্যাশে
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/tiger-music
+          key: tiger-music-v1
+
+      - name: Python প্যাকেজ
+        run: pip install -q -r requirements.txt
+
+      - name: ভিডিও তৈরি
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          DRIVE_API_KEY: ${{ secrets.DRIVE_API_KEY }}
+          IN_KIND: ${{ inputs.kind }}
+          IN_ANGLE: ${{ inputs.angle }}
+        run: |
+          set -o pipefail
+          python -u -m studio.main --kind "${IN_KIND:-auto}" --angle "$IN_ANGLE" ${TEST:+--test} 2>&1 | tee run.log
+
+      - name: ফোন থেকে দেখার জন্য Releases-এ রাখা
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          D="$OUT_DIR/"
+          TITLE=$(python -c "import json;print(json.load(open('${D}info.json'))['title'])")
+          TAG="video-$(TZ=Asia/Kolkata date +%Y%m%d-%H%M%S)"
+          echo "RELEASE_TAG=$TAG" >> $GITHUB_ENV
+          cp "${D}video.mp4" "${D}${TAG}.mp4"
+          gh release create "$TAG" --title "🎬 $TITLE" --notes-file "${D}script_bn.md" \
+            "${D}${TAG}.mp4" "${D}thumbnail.jpg" "${D}info.json" "${D}script_bn.md"
+          echo "📥 ভিডিও: ${{ github.server_url }}/${{ github.repository }}/releases/tag/$TAG" >> $GITHUB_STEP_SUMMARY
+
+      - name: সন্ধ্যা ৭টা পর্যন্ত অপেক্ষা
+        if: env.POST == '1' && env.TEST != '1' && !inputs.post_now
+        run: |
+          NOW=$(TZ=Asia/Kolkata date +%s)
+          TGT=$(TZ=Asia/Kolkata date -d "today 19:00" +%s)
+          W=$((TGT - NOW))
+          if [ $W -gt 0 ] && [ $W -lt 14000 ]; then echo "⏳ ৭টা পর্যন্ত $W সেকেন্ড অপেক্ষা"; sleep $W; fi
+
+      - name: YouTube-এ পোস্ট
+        if: env.POST == '1' && env.TEST != '1'
+        continue-on-error: true
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_PRIVACY: ${{ vars.YT_PRIVACY }}
+        run: |
+          if [ -z "$YT_REFRESH_TOKEN" ]; then echo "### ⏸️ YouTube-এর চাবি এখনো বসানো হয়নি" >> $GITHUB_STEP_SUMMARY; exit 0; fi
+          python -u -m studio.publish "$OUT_DIR"
+
+      - name: Facebook পেজে পোস্ট
+        if: env.POST == '1' && env.TEST != '1'
+        continue-on-error: true
+        env:
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_ID: ${{ vars.FB_PAGE_ID }}
+        run: |
+          if [ -z "$FB_PAGE_TOKEN" ]; then echo "### ⏸️ Facebook-এর চাবি এখনো বসানো হয়নি" >> $GITHUB_STEP_SUMMARY; exit 0; fi
+          python -u -m studio.facebook "$OUT_DIR"
+
+      - name: Instagram-এ পোস্ট (শুধু Short)
+        if: env.POST == '1' && env.TEST != '1'
+        continue-on-error: true
+        env:
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_ID: ${{ vars.FB_PAGE_ID }}
+        run: |
+          if [ -z "$FB_PAGE_TOKEN" ]; then exit 0; fi
+          python -u -m studio.instagram "$OUT_DIR"
+
+      - name: হিসাব রাখা
+        if: always() && env.OUT_DIR != ''
+        run: |
+          python -m studio.record "$OUT_DIR" || true
+          git config user.name "tiger-video-bot"
+          git config user.email "tiger-video-bot@users.noreply.github.com"
+          git add state/
+          git commit -m "ভিডিওর হিসাব $(TZ=Asia/Kolkata date +%d/%m\ %H:%M)" || exit 0
+          for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done
