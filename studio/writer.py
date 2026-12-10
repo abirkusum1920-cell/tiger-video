@@ -64,6 +64,7 @@ RULES = """খুব জরুরি নিয়ম:
 ৭. প্রথম বাক্যটা এমন হবে যাতে দর্শক থেমে দেখেন (মন ছুঁয়ে যাওয়া প্রশ্ন বা দৃশ্য)।
 ৮. 'সিউড়ি' বলবে; সাঁইথিয়ার কথা বলবে না।
 ৯. খরচের কোনো মোট অঙ্ক, খাত অনুযায়ী খরচ, ঘাটতি বা ব্যালান্স — কখনো বলবে না (জিনিসের দান খাতায় ওঠে না, তাই খাতার খরচ আসল খরচ নয়)।
+১২. মেনু ঠিক যেমন খাতায় লেখা, তেমনই বলবে — কোনো পদ যোগ করবে না, পদের নাম বদলাবে না, বিশেষণ দিয়ে নতুন জিনিস বানাবে না।
 ১১. মাছ, মাংস, ডিমের কথা কখনো বলবে না — এখানে খাবার সবসময় নিরামিষ। বিশেষ পদের উদাহরণ দিতে হলে শুধু পনির, পোস্ত, দই, মিষ্টি, পায়েস।
 ১০. প্রতিটা ভিডিওতে অন্তত একবার বলবে: সাধারণভাবে একটা থালায় ৫০ থেকে ৬০ টাকা খরচ পড়ে; কেউ বাড়তি কিছু খাওয়াতে চাইলে খরচ সেই অনুযায়ী বাড়ে।"""
 
@@ -113,7 +114,7 @@ def _prompt(kind, angle, feed, donor_names, donor_secs):
 "tags": ১০–১৫টা ট্যাগ (বাংলা আর ইংরেজি মিশিয়ে; যেমন সিউড়ি, বীরভূম, দান, Suri, charity),
 "scenes": মূল গল্প, {lo}–{hi}টা দৃশ্য। প্রতিটা: {{"text": কণ্ঠের কথা ({'১–২ বাক্য' if kind == 'short' else '২–৩ বাক্য'}), "mood": "emotional" বা "hopeful" বা "uplifting"}}।
    মোট কথা {f['words']} শব্দ (শেষের দানের ডাক আর দাতাদের অংশ বাদে)।{donor_part}
-"closing": একেবারে শেষের কথা (৩–৪ বাক্য): স্পষ্ট করে দান করার অনুরোধ, {'পরের শুক্রবারের ' + bn_num(served) + ' জনের থালার কথা মনে করিয়ে, ' if served else ''}দান করতে ফোন বা PhonePe নম্বর ৯৮৩২৮ ৯৯৩০৯,
+"closing": একেবারে শেষের কথা (৩–৪ বাক্য): থালাপিছু ৫০–৬০ টাকার কথা, স্পষ্ট করে দান করার অনুরোধ, {'পরের শুক্রবারের ' + bn_num(served) + ' জনের থালার কথা মনে করিয়ে, ' if served else ''}দান করতে ফোন বা PhonePe নম্বর ৯৮৩২৮ ৯৯৩০৯,
    আর পেজ/চ্যানেল ফলো করার অনুরোধ। শেষ বাক্য: "মানুষের পাশে, মানুষের জন্য।"
 }}"""
 
@@ -131,7 +132,9 @@ def write(kind, angle, feed, donor_names=(), donor_secs=0):
             raise ValueError(f"দৃশ্য খুব কম ({len(scenes)})")
         closing = str(s.get("closing") or "").strip()
         if "৯৮৩২৮" not in closing and "9832899309" not in closing.replace(" ", ""):
-            closing = (closing + " " + fixed_closing(feed)).strip()
+            closing = fixed_closing(feed)
+        if "৫০" not in closing:  # থালাপিছু খরচের কথা প্রতিটা ভিডিওতে থাকবেই
+            closing = PLATE_LINE + " " + closing
         out = {"title": str(s.get("title") or "").strip(), "thumb_text": str(s.get("thumb_text") or "").strip(),
                "description": str(s.get("description") or "").strip(), "tags": [str(t) for t in s.get("tags") or []],
                "scenes": scenes, "closing": closing, "writer": "gemini"}
@@ -141,6 +144,9 @@ def write(kind, angle, feed, donor_names=(), donor_secs=0):
     except Exception as e:
         print(f"  [গল্প] AI দিয়ে লেখা হল না ({str(e)[:200]}) — খাতার তথ্য দিয়ে তৈরি সহজ গল্প ব্যবহার হচ্ছে")
         return finish(template(kind, angle, feed, donor_names), kind, angle, feed)
+
+
+PLATE_LINE = "সাধারণভাবে একটা থালায় ৫০ থেকে ৬০ টাকা খরচ পড়ে, বাড়তি কিছু খাওয়াতে চাইলে সেই অনুযায়ী বাড়ে।"
 
 
 def fixed_closing(feed):
