@@ -143,6 +143,7 @@ def fetch(it):
         return download(it["id"], dest)
     if dest.exists() and dest.stat().st_size > 1000:
         return dest
+    dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(dest.suffix + ".joining")
     with open(tmp, "wb") as out:
         for k, pid in enumerate(it["parts"], 1):
