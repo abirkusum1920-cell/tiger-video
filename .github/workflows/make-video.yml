@@ -54,27 +54,47 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: আজকের ভিডিও আগেই হয়ে গেছে কি না
+        if: github.event_name == 'schedule'
+        run: |
+          python3 - <<'PY'
+          import json, os, datetime
+          today = (datetime.datetime.utcnow() + datetime.timedelta(hours=5, minutes=30)).strftime("%Y%m%d")
+          try:
+              v = json.load(open("state/videos.json", encoding="utf-8"))
+          except Exception:
+              v = []
+          if any(str(x.get("made_at", "")).startswith(today) and not x.get("test") for x in v):
+              print("✅ আজকের ভিডিও আগেই হয়ে গেছে — আবার বানানো হবে না")
+              open(os.environ["GITHUB_ENV"], "a").write("SKIP=1\n")
+          PY
+
       - name: যন্ত্রপাতি (ffmpeg, বাংলা ফন্ট)
+        if: env.SKIP != '1'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg fonts-noto-core libraqm0 > /dev/null
           fc-list :lang=bn family | head -3
 
       - uses: actions/setup-python@v5
+        if: env.SKIP != '1'
         with:
           python-version: "3.12"
           cache: pip
 
       - name: মিউজিক ক্যাশে
+        if: env.SKIP != '1'
         uses: actions/cache@v4
         with:
           path: ~/.cache/tiger-music
           key: tiger-music-v1
 
       - name: Python প্যাকেজ
+        if: env.SKIP != '1'
         run: pip install -q -r requirements.txt
 
       - name: ভিডিও তৈরি
+        if: env.SKIP != '1'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           DRIVE_API_KEY: ${{ secrets.DRIVE_API_KEY }}
@@ -86,6 +106,7 @@ jobs:
           python -u -m studio.main --kind "${IN_KIND:-auto}" --angle "$IN_ANGLE" ${TEST:+--test} ${PREVIEW:+--preview} ${DONOR_TEST:+--donor} 2>&1 | tee run.log
 
       - name: ফোন থেকে দেখার জন্য Releases-এ রাখা
+        if: env.SKIP != '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -99,7 +120,7 @@ jobs:
           echo "📥 ভিডিও: ${{ github.server_url }}/${{ github.repository }}/releases/tag/$TAG" >> $GITHUB_STEP_SUMMARY
 
       - name: সন্ধ্যা ৭টা পর্যন্ত অপেক্ষা
-        if: env.POST == '1' && env.TEST != '1' && env.PREVIEW != '1' && !inputs.post_now
+        if: env.POST == '1' && env.TEST != '1' && env.PREVIEW != '1' && env.SKIP != '1' && !inputs.post_now
         run: |
           NOW=$(TZ=Asia/Kolkata date +%s)
           TGT=$(TZ=Asia/Kolkata date -d "today 19:00" +%s)
@@ -107,7 +128,7 @@ jobs:
           if [ $W -gt 0 ] && [ $W -lt 14000 ]; then echo "⏳ ৭টা পর্যন্ত $W সেকেন্ড অপেক্ষা"; sleep $W; fi
 
       - name: YouTube-এ পোস্ট
-        if: env.POST == '1' && env.TEST != '1' && env.PREVIEW != '1'
+        if: env.POST == '1' && env.TEST != '1' && env.PREVIEW != '1' && env.SKIP != '1'
         continue-on-error: true
         env:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
@@ -119,7 +140,7 @@ jobs:
           python -u -m studio.publish "$OUT_DIR"
 
       - name: Facebook পেজে পোস্ট
-        if: env.POST == '1' && env.TEST != '1' && env.PREVIEW != '1'
+        if: env.POST == '1' && env.TEST != '1' && env.PREVIEW != '1' && env.SKIP != '1'
         continue-on-error: true
         env:
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
@@ -129,7 +150,7 @@ jobs:
           python -u -m studio.facebook "$OUT_DIR"
 
       - name: Instagram-এ পোস্ট (শুধু Short)
-        if: env.POST == '1' && env.TEST != '1' && env.PREVIEW != '1'
+        if: env.POST == '1' && env.TEST != '1' && env.PREVIEW != '1' && env.SKIP != '1'
         continue-on-error: true
         env:
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
