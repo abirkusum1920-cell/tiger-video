@@ -1,0 +1,43 @@
+name: "🔌 সংযোগ পরীক্ষা"
+
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: "কী পরীক্ষা (youtube / facebook / instagram / all)"
+        type: choice
+        options: [all, youtube, facebook, instagram]
+        default: all
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q requests
+      - name: YouTube
+        if: inputs.what == 'all' || inputs.what == 'youtube'
+        continue-on-error: true
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: python -m studio.youtube
+      - name: Facebook
+        if: inputs.what == 'all' || inputs.what == 'facebook'
+        continue-on-error: true
+        env:
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_ID: ${{ vars.FB_PAGE_ID }}
+        run: python -m studio.facebook check
+      - name: Instagram
+        if: inputs.what == 'all' || inputs.what == 'instagram'
+        continue-on-error: true
+        env:
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_ID: ${{ vars.FB_PAGE_ID }}
+        run: python -m studio.instagram check
