@@ -64,6 +64,11 @@ def fit_lengths(kind, voice_durs, n_body, protect=()):
             break
         keep.remove(body[len(body) // 2 + 1] if len(body) > 4 else body[-1])
     total = sum(durs[i] for i in keep) + tail
+    if total > f["max_sec"] - 0.5:  # দাতাদের অংশ বাদ দেওয়া যায় না — তাহলে একটু দ্রুত
+        extra = min(1.2, tempo * total / (f["max_sec"] - 1)) / tempo
+        tempo *= extra
+        durs = [d / extra if i in keep else d for i, d in enumerate(durs)]
+        total = sum(durs[i] for i in keep) + tail
     if total < f["min_sec"]:
         body = [i for i in keep if i < n_body]
         extra = min((f["min_sec"] - total + 0.5) / max(1, len(body)), 1.5 if kind == "short" else 2.0)
