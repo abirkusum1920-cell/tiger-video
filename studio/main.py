@@ -78,8 +78,19 @@ def fit_lengths(kind, voice_durs, n_body, protect=()):
     return durs, tempo, keep
 
 
+MIN_LONG_SHOTS = 35   # বড় ভিডিওর জন্য অন্তত এতগুলো আড়াআড়ি দৃশ্য লাগবে
+
+
 def make(kind="auto", angle="", test=False, voice="male", out_root=None, donor_test=False, preview=False):
     kind = pick_kind(kind)
+    cat = media.sync()
+    if kind == "long":
+        land = media.usable_shots(cat, "land", 7.0)
+        if land < MIN_LONG_SHOTS:
+            summary(f"### ℹ️ আড়াআড়ি ছবি/ভিডিও কম ({land}টা দৃশ্য, দরকার অন্তত {MIN_LONG_SHOTS}টা) — "
+                    "তাই আজ বড় ভিডিওর বদলে Short তৈরি হচ্ছে। শুক্রবারে ফোন আড়াআড়ি ধরে কিছু ছবি/ভিডিও তুলুন।")
+            kind = "short"
+    orient = "land" if kind == "long" else "port"
     fmt = config.FORMATS[kind]
     stamp = datetime.now(media.IST).strftime("%Y%m%d-%H%M%S")
     out = Path(out_root or config.OUT) / f"{stamp}-{kind}"
@@ -94,13 +105,12 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None, donor_t
         data = dict(data, donor_mode=True)
     print(f"📒 খাতার তথ্য: {src} ({data.get('generated_at')})")
 
-    cat = media.sync()
     shot_sec = 5.0 if kind == "short" else 7.0
     target = 55 if kind == "short" else 450
     shots_needed = int(target / shot_sec) + 2
     lf = feedmod.last_friday(data) or {}
     prefer = [lf.get("date")] if lf.get("date") else []
-    fresh, old = media.pick(cat, shots_needed, shot_sec, prefer_dates=prefer, seed=int(stamp[:8]))
+    fresh, old = media.pick(cat, shots_needed, shot_sec, prefer_dates=prefer, seed=int(stamp[:8]), orient=orient)
     print(f"🖼️ নতুন (সম্প্রতি ব্যবহার হয়নি) দৃশ্য: {len(fresh)} · দরকার প্রায় {shots_needed}")
     if not fresh and not old:
         raise RuntimeError("Drive ফোল্ডারে ব্যবহারযোগ্য কোনো ছবি/ভিডিও নেই")
@@ -119,7 +129,7 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None, donor_t
                                                      "দান: " + donor.taka(d["total"]), ph)
             dates = sorted({it["date"] for d in honour for it in d["items"]} |
                            {f["date"] for d in honour for f in donor.following_fridays(data, d)})
-            fresh, old = media.pick(cat, shots_needed, shot_sec, prefer_dates=dates, seed=int(stamp[:8]))
+            fresh, old = media.pick(cat, shots_needed, shot_sec, prefer_dates=dates, seed=int(stamp[:8]), orient=orient)
             script = donor.write(kind, honour, data, profiles)
             ang = "donor"
         else:

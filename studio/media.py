@@ -357,7 +357,28 @@ def capacity(it, shot_sec):
     return 1
 
 
-def pick(cat, shots, shot_sec, prefer_dates=(), seed=0):
+def orientation(it):
+    """'land' = আড়াআড়ি, 'port' = খাড়া, 'square' = প্রায় চৌকো"""
+    w, h = it.get("w") or 0, it.get("h") or 0
+    if w > h * 1.05:
+        return "land"
+    if h > w * 1.05:
+        return "port"
+    return "square"
+
+
+def fits(it, orient):
+    """বড় ভিডিওতে শুধু আড়াআড়ি, Short-এ শুধু খাড়া (চৌকো দুটোতেই চলে)।"""
+    return not orient or orientation(it) in (orient, "square")
+
+
+def usable_shots(cat, orient, shot_sec):
+    return sum(capacity(it, shot_sec) for it in cat.values()
+               if not it.get("gone") and not it.get("bad") and not it.get("new") and not it.get("dup")
+               and fits(it, orient))
+
+
+def pick(cat, shots, shot_sec, prefer_dates=(), seed=0, orient=None):
     """দরকারি সংখ্যক দৃশ্যের জন্য ছবি/ভিডিও বাছাই।
     ফেরত: (fresh_list, old_list) — fresh = গত FRESH_DAYS দিনে ব্যবহার হয়নি।
     প্রতিটা উপাদান: {"item": it, "part": k} (ভিডিওর k-তম অংশ)।"""
@@ -365,7 +386,7 @@ def pick(cat, shots, shot_sec, prefer_dates=(), seed=0):
     rnd = random.Random(seed)
     today = datetime.strptime(today_ist(), "%Y-%m-%d")
     pool = [it for it in cat.values() if not it.get("gone") and not it.get("bad") and not it.get("new")
-            and not it.get("dup")]
+            and not it.get("dup") and fits(it, orient)]
 
     def last_used(it):
         return max(it.get("used") or ["2000-01-01"])
