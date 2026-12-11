@@ -30,7 +30,8 @@
   "name": "IMG_20261120_143232.jpg",
   "kind": "photo",
   "used": [
-   "2026-12-10"
+   "2026-12-10",
+   "2026-12-11"
   ],
   "gone": false,
   "date": "2026-11-20",
@@ -43,7 +44,8 @@
   "name": "IMG_20261120_143254.jpg",
   "kind": "photo",
   "used": [
-   "2026-12-10"
+   "2026-12-10",
+   "2026-12-11"
   ],
   "gone": false,
   "date": "2026-11-20",
@@ -427,5 +429,73 @@
   "h": 1920,
   "dur": 99.64,
   "date": "2026-11-30"
+ },
+ "parts-IMG_20261211_090503.jpg": {
+  "id": "parts-IMG_20261211_090503.jpg",
+  "name": "IMG_20261211_090503.jpg",
+  "kind": "photo",
+  "used": [
+   "2026-12-11"
+  ],
+  "parts": [
+   "1bUCZhe69P4Y25pnZLAeWGWUNy048lrZZ",
+   "1SJBemEHd6EdDrZ1oRUV7PEZcrWa0TjFT",
+   "1uBAvCIcSJ2TuXNMRsQVxlC3brHYZXbw2"
+  ],
+  "gone": false,
+  "date": "2026-12-11",
+  "w": 1920,
+  "h": 2560,
+  "hash": "c500c11050b3767904b98d862fa69dae064d1e57c7cd438d39ab04e007320e7e",
+  "note": "গরিব মানুষের উদ্দেশ্যে সেবার গঠনের জন্য সবজি কাটার ছবি।"
+ },
+ "parts-VID_20261211_075410.mp4": {
+  "id": "parts-VID_20261211_075410.mp4",
+  "name": "VID_20261211_075410.mp4",
+  "kind": "video",
+  "used": [],
+  "parts": [
+   "1ytrR7tJCU53vti9ryPbbwF2hltQ-5KUS",
+   "1lpQRZy2HBa5o-dFdjy5iLAd-RNubGHMV",
+   "16MDPDxpO6yKYNuOkLV8udGCWgBF1Z-Gl",
+   "1z8nRcRboX4VYpPYrTeGzwltQ1ZkcW_Y3"
+  ],
+  "gone": false,
+  "w": 1280,
+  "h": 720,
+  "dur": 6.87,
+  "date": "2026-12-11",
+  "note": "দুস্থ মা ও বাবাদের জন্য ভোজন সেবার উদ্দেশ্যে সবজি বাজারে কেনাকাটার একটা ভিডিও"
+ },
+ "parts-VID_20261211_090251.mp4": {
+  "id": "parts-VID_20261211_090251.mp4",
+  "name": "VID_20261211_090251.mp4",
+  "kind": "video",
+  "used": [],
+  "parts": [
+   "1iXCISKxu9K5GSAQHftrovKY3ODRthZht",
+   "1KKfVBYod63TpM9iyIlCwi54xMDHIhsxe",
+   "1BUBJGw0woOZaz8zpbT6yvz8yN3Fl88vl",
+   "1TrZIk8JiMnB7jewqHXnIu49RCB3GhVew",
+   "1wpLntFhobc5tBeQXZMtm_lB2d9uUuSo9",
+   "1kp2FVV5IjT-CyX0peKqBJeWDSAIUXZfI",
+   "1sJajWyK16AguxIlQ33410-WYbR2VE2xm",
+   "1OL_DNsI75KDBHL5s_IEqczrp621qxvwr",
+   "1yw9K8pyX8IIbybjbI98aLLfKT5E-tG2z",
+   "1GYOtaNu6IVjjGZdPaUQgRwk1Qhl6qg-p",
+   "1q9UIe1iYEKL8ASrnsRQeIVUnQ-pTzgNg",
+   "1TgWRHONGQL26Uh6jywCmuXZFOQBR0PJT",
+   "1YOuLD750Ecff8m5D6QteIz37fQAsCyRo",
+   "13JnSNqgBo4TJK2hASB5j7eQ-WfE5oBp0",
+   "17HIsvF4_9uLt7TSnwQGUZda_KlvhF2kE",
+   "1GSB2zlQ6mluyniWI8ELKAQGPGFVs9TC8",
+   "1wvYVdtX_GkK2Wv60PPQJNFPhs_JUCtVT"
+  ],
+  "gone": false,
+  "w": 1280,
+  "h": 720,
+  "dur": 25.27,
+  "date": "2026-12-11",
+  "note": "গরিব মানুষের সেবার উদ্দেশ্যে সবজি কাটার দৃশ্য"
  }
 }
