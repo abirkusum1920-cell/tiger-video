@@ -2,7 +2,7 @@
 import json
 import random
 
-from . import review, config, feed as feedmod, gemini
+from . import notes as notesmod, review, config, feed as feedmod, gemini
 from . import media
 from .media import bn_date, bn_num
 
@@ -78,7 +78,7 @@ def _span(w):
     return f"{bn_date(w['from'], False)} থেকে {bn_date(w['to'], False)}"
 
 
-def _prompt(kind, angle, feed, donor_names, donor_secs):
+def _prompt(kind, angle, feed, donor_names, donor_secs, photo_notes=()):
     f = config.FORMATS[kind]
     lo, hi = f["scenes"]
     lf = feedmod.last_friday(feed)
@@ -109,6 +109,7 @@ def _prompt(kind, angle, feed, donor_names, donor_secs):
 সময় বোঝার নিয়ম: আজ {bn_date(media.today_ist())}। ট্রাস্টের সপ্তাহ শনিবার থেকে শুক্রবার।
 "week" = সবচেয়ে সাম্প্রতিক পুরো সপ্তাহ ({_span(feed.get("week"))}), "prev_week" = তার আগের সপ্তাহ, "current_week" = চলতি সপ্তাহ (এখনো শেষ হয়নি)।
 তারিখ ধরে ঠিক শব্দ বলবে — যেমন "গত শুক্রবার", "গত সপ্তাহে"। তথ্য পুরোনো হলে তারিখ উল্লেখ করে বলবে, "এই সপ্তাহে" বলবে না।
+{notesmod.prompt_part(photo_notes)}
 
 শুধু একটা JSON দাও:
 {{
@@ -123,13 +124,15 @@ def _prompt(kind, angle, feed, donor_names, donor_secs):
 }}"""
 
 
-def write(kind, angle, feed, donor_names=(), donor_secs=0):
+def write(kind, angle, feed, donor_names=(), donor_secs=0, photo_notes=()):
     donor_names = list(donor_names)
+    photo_notes = list(photo_notes)
     try:
-        text, _ = gemini.generate(_prompt(kind, angle, feed, donor_names, donor_secs), json_mode=True,
+        text, _ = gemini.generate(_prompt(kind, angle, feed, donor_names, donor_secs, photo_notes), json_mode=True,
                                   temperature=0.85)
         s = gemini.parse_json(text)
-        scenes = [{"text": str(x.get("text", "")).strip(), "mood": x.get("mood", "hopeful")}
+        scenes = [{"text": str(x.get("text", "")).strip(), "mood": x.get("mood", "hopeful"),
+                   **({"photo": notesmod.scene_photo(x, photo_notes)} if notesmod.scene_photo(x, photo_notes) else {})}
                   for x in s.get("scenes") or [] if isinstance(x, dict) and str(x.get("text", "")).strip()]
         lo = config.FORMATS[kind]["scenes"][0]
         if len(scenes) < max(4, lo - 3):
@@ -144,7 +147,8 @@ def write(kind, angle, feed, donor_names=(), donor_secs=0):
                "scenes": scenes, "closing": closing, "writer": "gemini"}
         if donor_names:
             out["donor_praise"] = str(s.get("donor_praise") or "").strip() or donor_template(donor_names, feed)
-        out = review.check(out, feedmod.summary_bn(feed) + ("\nদাতাদের নাম: " + ", ".join(donor_names) if donor_names else ""), kind)
+        out = review.check(out, feedmod.summary_bn(feed) + ("\nদাতাদের নাম: " + ", ".join(donor_names) if donor_names else "")
+                           + notesmod.facts_part(photo_notes), kind)
         if "৯৮৩২৮" not in out["closing"]:
             out["closing"] = fixed_closing(feed)
         if "৫০" not in out["closing"]:

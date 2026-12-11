@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 
 import requests
 
-from . import config, feed as feedmod, gemini, media, review
+from . import config, feed as feedmod, gemini, media, notes as notesmod, review
 from .media import bn_date, bn_num
 
 FEATURED = "featured.json"
@@ -142,7 +142,8 @@ RULES = """নিয়ম:
 ১২. "ঐতিহাসিক", "অভূতপূর্ব", "অঝোর ধারায়" ধরনের বাড়াবাড়ি শব্দ নয়। প্রতিটা শব্দের বানান ঠিক হবে — অর্থহীন বা ভুল শব্দ নয়।"""
 
 
-def write(kind, donors, data, profiles):
+def write(kind, donors, data, profiles, photo_notes=()):
+    photo_notes = list(photo_notes)
     trust = "\n".join("- " + x for x in config.TRUST_FACTS)
     if kind == "short":
         facts = [_donor_facts(d, profiles) for d in donors]
@@ -185,6 +186,8 @@ def write(kind, donors, data, profiles):
 তাঁর দানের পরের শুক্রবারের আসল তথ্য (থাকলে):
 {json.dumps(fr, ensure_ascii=False)}
 
+{notesmod.prompt_part(photo_notes)}
+
 গল্পের ধাপ: শুরুতে মন ছোঁয়া প্রশ্ন বা দৃশ্য → দাতার পরিচয় আর দান → সেই দান কী করল (পরের শুক্রবার কতজন খেলেন, কী রান্না হল — শুধু উপরের তথ্য থেকে) →
 ট্রাস্টের কাজ (২০১৯ থেকে প্রতি শুক্রবার, নিরামিষ, জাত-ধর্ম নির্বিশেষে, ১ টাকার টোকেন) → দাতার প্রতি কৃতজ্ঞতা আর তাঁকে উৎসাহ → সাধারণ মানুষের প্রতি আহ্বান।
 
@@ -198,7 +201,7 @@ def write(kind, donors, data, profiles):
         facts_text = json.dumps(facts, ensure_ascii=False, indent=1)
     else:
         facts_text = (json.dumps(_donor_facts(d, profiles), ensure_ascii=False, indent=1)
-                      + "\nদানের পরের শুক্রবার: " + json.dumps(fr, ensure_ascii=False))
+                      + "\nদানের পরের শুক্রবার: " + json.dumps(fr, ensure_ascii=False) + notesmod.facts_part(photo_notes))
     try:
         text, _ = gemini.generate(prompt, json_mode=True, temperature=0.8)
         s = gemini.parse_json(text)
@@ -210,7 +213,9 @@ def write(kind, donors, data, profiles):
             scenes += [{"text": t, "mood": "uplifting", "donor": i} for i, t in enumerate(texts)]
         else:
             scenes = [{"text": str(x.get("text", "")).strip(), "mood": x.get("mood", "hopeful"),
-                       **({"donor": 0} if x.get("show") == "donor" else {})}
+                       **({"donor": 0} if x.get("show") == "donor" else {}),
+                       **({"photo": notesmod.scene_photo(x, photo_notes)}
+                          if x.get("show") != "donor" and notesmod.scene_photo(x, photo_notes) else {})}
                       for x in s.get("scenes") or [] if isinstance(x, dict) and str(x.get("text", "")).strip()]
             if len(scenes) < 20:
                 raise ValueError(f"দৃশ্য কম ({len(scenes)})")

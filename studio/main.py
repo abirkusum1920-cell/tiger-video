@@ -12,7 +12,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from . import config, donor, feed as feedmod, media, music, music_library, render, tts, writer
+from . import notes as notesmod, config, donor, feed as feedmod, media, music, music_library, render, tts, writer
 
 SINGLE_LINES = ["আপনার দানে ভরে উঠছে অসহায়ের থালা", "আপনার ভালোবাসায় জ্বলছে শুক্রবারের উনুন",
                 "আপনার দানে একবেলা পেট ভরল অনেকের", "আপনার মতো মানুষই আমাদের শক্তি"]
@@ -84,6 +84,7 @@ MIN_LONG_SHOTS = 35   # বড় ভিডিওর জন্য অন্ত�
 def make(kind="auto", angle="", test=False, voice="male", out_root=None, donor_test=False, preview=False):
     kind = pick_kind(kind)
     cat = media.sync()
+    notesmod.attach(cat, notesmod.load())
     if kind == "long":
         land = media.usable_shots(cat, "land", 7.0)
         if land < MIN_LONG_SHOTS:
@@ -116,7 +117,7 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None, donor_t
         raise RuntimeError("Drive ফোল্ডারে ব্যবহারযোগ্য কোনো ছবি/ভিডিও নেই")
 
     # ---- দাতা সম্মান ভিডিও (অ্যাপে সুইচ চালু থাকলে) ----
-    honour, cards, donor_photo = [], {}, None
+    honour, cards, donor_photo, photo_notes = [], {}, None, []
     if data.get("donor_mode") and data.get("donations"):
         profiles = donor.load_profiles(work)
         honour = donor.choose(kind, data, profiles)
@@ -130,13 +131,15 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None, donor_t
             dates = sorted({it["date"] for d in honour for it in d["items"]} |
                            {f["date"] for d in honour for f in donor.following_fridays(data, d)})
             fresh, old = media.pick(cat, shots_needed, shot_sec, prefer_dates=dates, seed=int(stamp[:8]), orient=orient)
-            script = donor.write(kind, honour, data, profiles)
+            photo_notes = notesmod.choose(fresh + old, kind) if kind == "long" else []
+            script = donor.write(kind, honour, data, profiles, photo_notes)
             ang = "donor"
         else:
             print("🎖️ দাতা সম্মান চালু, কিন্তু নতুন কোনো দাতা নেই — আজ সাধারণ ভিডিও")
 
     donor_names = []
     if not honour:
+        photo_notes = notesmod.choose(fresh + old, kind)
         if len(fresh) < shots_needed:
             donor_names = feedmod.week_donors(data, limit=4 if kind == "short" else 24)
             if donor_names:
@@ -146,7 +149,11 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None, donor_t
         recent = load_state("angles.json", {}).get(kind, [])
         ang = writer.choose_angle(kind, data, recent, angle)
         print(f"✍️ গল্পের বিষয়: {ang}")
-        script = writer.write(kind, ang, data, donor_names, donor_secs)
+        script = writer.write(kind, ang, data, donor_names, donor_secs, photo_notes)
+    if photo_notes:
+        print(f"📝 বিবরণওয়ালা ছবি: {len(photo_notes)}টা · কণ্ঠে বলা হবে: "
+              f"{sum(1 for sc in script['scenes'] if sc.get('photo'))}টা দৃশ্যে")
+    forced = {p["key"]: p["entry"] for p in photo_notes}
 
     texts = [s["text"] for s in script["scenes"]]
     moods = [s.get("mood", "hopeful") for s in script["scenes"]]
@@ -159,7 +166,7 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None, donor_t
     moods.append("hopeful")
 
     vfiles, vdurs = tts.speak_all(texts, voice, work, chunk=9 if kind == "short" else 8)
-    protect = {i for i, sc in enumerate(script["scenes"]) if "donor" in sc}
+    protect = {i for i, sc in enumerate(script["scenes"]) if "donor" in sc or "photo" in sc}
     durs, tempo, keep = fit_lengths(kind, vdurs, n_body, protect)
     print(f"🔊 কণ্ঠ: {tts.LAST_VOICE} · মোট {sum(durs[i] for i in keep):.1f} সে. (গতি ×{tempo:.2f})")
 
@@ -177,9 +184,14 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None, donor_t
             rnd.shuffle(pool)
         return pool.pop(0)
 
-    def media_shot(dur, tries=0):
+    def media_shot(dur, tries=0, want=None):
         nonlocal k, thumb_src
-        e = next_media()
+        if want is not None:
+            e = want
+            if e in pool:
+                pool.remove(e)
+        else:
+            e = next_media()
         it = e["item"]
         try:
             path, mk = media.prepare(e)
@@ -223,8 +235,9 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None, donor_t
                         clips.append(c)
         elif i < n_body:
             n = max(1, round(d / shot_sec))
+            want = forced.get(script["scenes"][i].get("photo"))
             for j in range(n):
-                c = media_shot(d / n)
+                c = media_shot(d / n, want=want if j == 0 else None)
                 if c:
                     clips.append(c)
         elif has_donor and i == n_body:
