@@ -2,8 +2,12 @@ name: "🎬 TIGER ভিডিও তৈরি ও পোস্ট"
 
 on:
   schedule:
-    # রোজ বিকেল ৪টে (ভারত) তৈরি শুরু — সন্ধ্যা ৭টায় পোস্ট
-    - cron: "30 10 * * *"
+    # GitHub-এর ঘড়ি মাঝে মাঝে অনেক দেরি করে, তাই বিকেলে ৪ বার ডাকা হয় (ভারতের সময় ৩:০৭, ৪:০৭, ৫:০৭, ৬:০৭)।
+    # প্রথম যেটা চালু হয় সেটাই ভিডিও বানিয়ে সন্ধ্যা ৭টায় পোস্ট করে; বাকিগুলো আজকের ভিডিও দেখে থেমে যায়।
+    - cron: "37 9 * * *"
+    - cron: "37 10 * * *"
+    - cron: "37 11 * * *"
+    - cron: "37 12 * * *"
   workflow_dispatch:
     inputs:
       kind:
@@ -59,7 +63,13 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, os, datetime
-          today = (datetime.datetime.utcnow() + datetime.timedelta(hours=5, minutes=30)).strftime("%Y%m%d")
+          now = datetime.datetime.utcnow() + datetime.timedelta(hours=5, minutes=30)
+          today = now.strftime("%Y%m%d")
+          if now.hour < 14 or now.hour >= 23:
+              # GitHub দেরি করে সকালে/গভীর রাতে চালু করলে — কিছু না করে থামা (সকালে কখনো পোস্ট নয়)
+              print(f"⏸️ এখন ভারতের সময় {now:%H:%M} — পোস্টের সময়ের বাইরে, তাই কিছু করা হল না")
+              open(os.environ["GITHUB_ENV"], "a").write("SKIP=1\n")
+              raise SystemExit(0)
           try:
               v = json.load(open("state/videos.json", encoding="utf-8"))
           except Exception:
