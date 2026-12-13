@@ -39,6 +39,10 @@ on:
         description: "সন্ধ্যা ৭টা পর্যন্ত অপেক্ষা না করে তৈরি হলেই পোস্ট"
         type: boolean
         default: false
+      daily:
+        description: "রোজের নির্ধারিত ডাক (আজকের ভিডিও আগেই হয়ে থাকলে কিছু করবে না)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -59,7 +63,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: আজকের ভিডিও আগেই হয়ে গেছে কি না
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || inputs.daily
         run: |
           python3 - <<'PY'
           import json, os, datetime
