@@ -203,7 +203,7 @@ def write(kind, donors, data, profiles, photo_notes=()):
         facts_text = (json.dumps(_donor_facts(d, profiles), ensure_ascii=False, indent=1)
                       + "\nদানের পরের শুক্রবার: " + json.dumps(fr, ensure_ascii=False) + notesmod.facts_part(photo_notes))
     try:
-        text, _ = gemini.generate(prompt, json_mode=True, temperature=0.8)
+        text, _ = gemini.generate(prompt, json_mode=True, temperature=0.8, rounds=4)
         s = gemini.parse_json(text)
         if kind == "short":
             texts = [str(t).strip() for t in s.get("donors") or []]

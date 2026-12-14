@@ -30,7 +30,7 @@ def _call(model, body, timeout=240):
     return text, cands[0]
 
 
-def generate(prompt, *, json_mode=False, search=False, temperature=0.8, retries=1):
+def generate(prompt, *, json_mode=False, search=False, temperature=0.8, retries=1, rounds=1):
     """মডেলের তালিকা ধরে চেষ্টা করে; একটায় সমস্যা হলে পরেরটা।
     ফেরত দেয় (text, sources)। sources = [(title, url), ...] (শুধু search=True হলে)।"""
     if not config.GEMINI_API_KEY:
@@ -44,26 +44,33 @@ def generate(prompt, *, json_mode=False, search=False, temperature=0.8, retries=
     if search:
         body["tools"] = [{"google_search": {}}]
     last = None
-    for model in config.GEMINI_MODELS:
-        for attempt in range(retries + 1):
-            try:
-                text, cand = _call(model, body)
-                sources = []
-                gm = cand.get("groundingMetadata") or {}
-                for ch in gm.get("groundingChunks", []) or []:
-                    web = ch.get("web") or {}
-                    if web.get("uri"):
-                        sources.append((web.get("title", ""), web["uri"]))
-                print(f"  [Gemini] {model} ✓")
-                return text, sources
-            except (GeminiError, requests.RequestException) as e:
-                last = e
-                print(f"  [Gemini] {model} চেষ্টা {attempt + 1} ব্যর্থ: {e}")
-                msg = str(e)
-                if "HTTP 5" in msg or ("HTTP 429" in msg and not search):
-                    time.sleep(10 * (attempt + 1))
-                    continue
-                break  # 404 বা খোঁজের সীমা শেষ হলে সরাসরি পরের মডেল
+    for rnd in range(rounds):
+        if rnd:
+            msg = str(last)
+            if not ("HTTP 5" in msg or "HTTP 429" in msg or "timed out" in msg.lower()):
+                break
+            print(f"  [Gemini] সব মডেল ব্যস্ত — {60 * rnd} সেকেন্ড পরে আবার পুরো চেষ্টা ({rnd + 1}/{rounds})")
+            time.sleep(60 * rnd)
+        for model in config.GEMINI_MODELS:
+            for attempt in range(retries + 1):
+                try:
+                    text, cand = _call(model, body)
+                    sources = []
+                    gm = cand.get("groundingMetadata") or {}
+                    for ch in gm.get("groundingChunks", []) or []:
+                        web = ch.get("web") or {}
+                        if web.get("uri"):
+                            sources.append((web.get("title", ""), web["uri"]))
+                    print(f"  [Gemini] {model} ✓")
+                    return text, sources
+                except (GeminiError, requests.RequestException) as e:
+                    last = e
+                    print(f"  [Gemini] {model} চেষ্টা {attempt + 1} ব্যর্থ: {e}")
+                    msg = str(e)
+                    if "HTTP 5" in msg or ("HTTP 429" in msg and not search):
+                        time.sleep(10 * (attempt + 1))
+                        continue
+                    break  # 404 বা খোঁজের সীমা শেষ হলে সরাসরি পরের মডেল
     raise GeminiError(f"সব মডেল ব্যর্থ: {last}")
 
 

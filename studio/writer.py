@@ -129,7 +129,7 @@ def write(kind, angle, feed, donor_names=(), donor_secs=0, photo_notes=()):
     photo_notes = list(photo_notes)
     try:
         text, _ = gemini.generate(_prompt(kind, angle, feed, donor_names, donor_secs, photo_notes), json_mode=True,
-                                  temperature=0.85)
+                                  temperature=0.85, rounds=4)
         s = gemini.parse_json(text)
         scenes = [{"text": str(x.get("text", "")).strip(), "mood": x.get("mood", "hopeful"),
                    **({"photo": notesmod.scene_photo(x, photo_notes)} if notesmod.scene_photo(x, photo_notes) else {})}
@@ -156,7 +156,7 @@ def write(kind, angle, feed, donor_names=(), donor_secs=0, photo_notes=()):
         return finish(out, kind, angle, feed)
     except Exception as e:
         print(f"  [গল্প] AI দিয়ে লেখা হল না ({str(e)[:200]}) — খাতার তথ্য দিয়ে তৈরি সহজ গল্প ব্যবহার হচ্ছে")
-        return finish(template(kind, angle, feed, donor_names), kind, angle, feed)
+        return finish(template(kind, angle, feed, donor_names, photo_notes), kind, angle, feed)
 
 
 PLATE_LINE = "সাধারণভাবে একটা থালায় ৫০ থেকে ৬০ টাকা খরচ পড়ে, বাড়তি কিছু খাওয়াতে চাইলে সেই অনুযায়ী বাড়ে।"
@@ -186,7 +186,7 @@ def donor_template(names, feed):
     return s
 
 
-def template(kind, angle, feed, donor_names):
+def template(kind, angle, feed, donor_names, photo_notes=()):
     """AI না পেলে: খাতার সংখ্যা দিয়ে সোজা, সত্যি গল্প।"""
     w = feed.get("week") or {}
     lf = feedmod.last_friday(feed) or {}
@@ -200,7 +200,7 @@ def template(kind, angle, feed, donor_names):
         lines.append(f"সেদিনের মেনু ছিল {menu}।")
     lines.append("সাধারণভাবে একটা থালায় ৫০ থেকে ৬০ টাকা খরচ পড়ে। কেউ বাড়তি কিছু খাওয়াতে চাইলে খরচ সেই অনুযায়ী বাড়ে।")
     lines.append("খাবার পুরো নিরামিষ, আর জাত-ধর্ম নির্বিশেষে সবার জন্য।")
-    lines.append("সম্মান রাখতে প্রতি থালায় নেওয়া হয় মাত্র এক টাকার টোকেন।")
+    lines.append("প্রতি থালায় নেওয়া হয় মাত্র এক টাকার টোকেন।")
     if w.get("donation_total"):
         lines.append(f"গত সপ্তাহে {bn_num(w.get('donation_count') or '')} জন দাতার কাছ থেকে মোট "
                      f"{bn_num(f'{w['donation_total']:,}')} টাকা দান এসেছে। অনেকে তেল, চাল-ডালের মতো জিনিস দিয়েও পাশে থেকেছেন।")
@@ -213,6 +213,10 @@ def template(kind, angle, feed, donor_names):
                          + (f", উপকার পেয়েছেন {bn_num(p['beneficiaries'])} জন।" if p.get("beneficiaries") else "।"))
     moods = ["emotional", "emotional", "hopeful", "hopeful", "uplifting"]
     scenes = [{"text": t, "mood": moods[min(i * len(moods) // max(1, len(lines)), 4)]} for i, t in enumerate(lines)]
+    # সভাপতির লেখা ছবির বিবরণ — AI না থাকলেও সেই ছবির সময় বিবরণটাই বলা হয়
+    for n, p in enumerate(photo_notes):
+        note = str(p["note"]).strip().rstrip("।.")
+        scenes.insert(min(2 + n, len(scenes)), {"text": f"ছবিতে দেখছেন — {note}।", "mood": "hopeful", "photo": p["key"]})
     out = {"title": ("প্রতি শুক্রবার ২০০ মানুষের মুখে খাবার" if not served else
                      f"গত শুক্রবার {bn_num(served)} জন মানুষ পেট ভরে খেলেন") + " | TIGER ট্রাস্ট, সিউড়ি",
            "thumb_text": "একবেলার খাবার, অনেকটা ভালোবাসা", "description": " ".join(lines[:4]),
