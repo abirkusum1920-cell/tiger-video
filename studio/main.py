@@ -177,11 +177,18 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None, donor_t
     thumb_src = None
     k = 0
 
+    last_item = [None]
+    said_ids = []
+    shown = {}  # কোন ছবি/ভিডিও কতবার এসেছে — এক ভিডিওতে একই জিনিস দুবারের বেশি নয় (না পারলে তবেই)
+
     def next_media():
         nonlocal pool
         if not pool:
             pool = fresh + old
             rnd.shuffle(pool)
+        for idx, e in enumerate(pool):
+            if shown.get(e["item"]["id"], 0) < 2 and (not clips or e["item"]["id"] != last_item[0]):
+                return pool.pop(idx)
         return pool.pop(0)
 
     def media_shot(dur, tries=0, want=None):
@@ -193,6 +200,8 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None, donor_t
         else:
             e = next_media()
         it = e["item"]
+        shown[it["id"]] = shown.get(it["id"], 0) + 1
+        last_item[0] = it["id"]
         try:
             path, mk = media.prepare(e)
         except Exception as ex:
@@ -236,6 +245,8 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None, donor_t
         elif i < n_body:
             n = max(1, round(d / shot_sec))
             want = forced.get(script["scenes"][i].get("photo"))
+            if want:
+                said_ids.append(want["item"]["id"])
             for j in range(n):
                 c = media_shot(d / n, want=want if j == 0 else None)
                 if c:
@@ -315,6 +326,8 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None, donor_t
 
     if not info["test"]:
         media.mark_used(cat, used_ids)
+        if said_ids:
+            media.mark_note_said(cat, said_ids)
         if honour:
             donor.mark_featured([d["id"] for d in honour])
         st = load_state("angles.json", {})

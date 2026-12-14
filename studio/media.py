@@ -444,13 +444,18 @@ def pick(cat, shots, shot_sec, prefer_dates=(), seed=0, orient=None):
     def last_used(it):
         return max(it.get("used") or ["2000-01-01"])
 
+    def unsaid(it):
+        """সভাপতির লেখা বিবরণ আছে কিন্তু এখনো কণ্ঠে বলা হয়নি — এগুলো সবার আগে"""
+        return bool(it.get("note")) and it.get("note_said") != it.get("note")
+
     def fresh(it):
-        return (today - datetime.strptime(last_used(it), "%Y-%m-%d")).days >= config.FRESH_DAYS
+        return unsaid(it) or (today - datetime.strptime(last_used(it), "%Y-%m-%d")).days >= config.FRESH_DAYS
 
     prefer = set(prefer_dates)
 
     def score(it):
-        return (0 if it.get("date") in prefer else 1,
+        return (0 if unsaid(it) else 1,
+                0 if it.get("date") in prefer else 1,
                 0 if not it.get("used") else 1,
                 last_used(it),
                 -(int((it.get("date") or "2000-01-01").replace("-", ""))),
@@ -472,6 +477,14 @@ def pick(cat, shots, shot_sec, prefer_dates=(), seed=0, orient=None):
     old = expand(old_items, max(0, shots - len(fr)) * 2)
     rnd.shuffle(old)
     return fr, old
+
+
+def mark_note_said(cat, ids):
+    """কণ্ঠে বিবরণ বলা হয়ে গেছে — পরের বার আর অগ্রাধিকার নয়"""
+    for i in set(ids):
+        if i in cat and cat[i].get("note"):
+            cat[i]["note_said"] = cat[i]["note"]
+    save_catalog(cat)
 
 
 def mark_used(cat, ids, day=None):

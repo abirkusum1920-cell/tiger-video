@@ -20,7 +20,9 @@ TTS_MODELS = [m.strip() for m in os.environ.get(
 STYLE = ("Read the following Bengali text aloud in natural West Bengal (Kolkata) Bengali, as a warm, heartfelt, "
          "emotional male storyteller of a small charity that feeds poor people — sincere and moving, gentle at the "
          "touching moments, rising with hope and energy when thanking donors and asking people to help, small natural "
-         "pauses, clear pronunciation, dignified (never begging, never melodramatic), never robotic or flat:\n\n")
+         "pauses, clear pronunciation, dignified (never begging, never melodramatic), never robotic or flat. "
+         "Read EVERY word of EVERY paragraph — never skip, shorten or summarise anything, read every name and "
+         "number in full. Between paragraphs (where you see '...') pause for about one full second:\n\n")
 
 
 def duration(path):
@@ -161,16 +163,43 @@ def split_by_silence(audio, texts, workdir):
     return files, durs
 
 
+MAX_CPS = 18.0   # এর চেয়ে দ্রুত মানে কথা বাদ পড়েছে (আগের ভালো ভিডিওগুলোতে Charon বাংলায় মোটামুটি ১২–১৫ অক্ষর/সেকেন্ড)
+MIN_CPS = 6.0    # এর চেয়ে ধীর মানে টুকরো ভুল জায়গায় কাটা
+
+
+def _cps(text, dur):
+    return len(text.strip()) / max(0.3, dur)
+
+
 def speak_all(texts, voice, workdir, chunk=9):
     global LAST_VOICE
-    """পুরো স্ক্রিপ্ট কম অনুরোধে (Shorts-এ ১টা) — Gemini-র দৈনিক ফ্রি সীমা বাঁচাতে।
+    """পুরো স্ক্রিপ্ট কম অনুরোধে — Gemini-র দৈনিক ফ্রি সীমা বাঁচাতে।
+    শেষের অংশ (দানের অনুরোধ, ফোন নম্বর) সবসময় আলাদা অনুরোধে, যাতে কখনো বাদ না পড়ে।
+    কণ্ঠ তৈরির পর মাপা হয়: কথা বাদ পড়লে বা ভুল জায়গায় কাটা হলে সেই দৃশ্যগুলো আলাদা আলাদা করে আবার পড়ানো হয়।
     না পারলে দৃশ্য ধরে ধরে বিকল্প কণ্ঠে।"""
     plan = config.VOICES.get(voice) or [tuple(voice.split(":", 1))]
     engine, name = plan[0]
     if engine == "gemini":
         try:
-            files, durs = [], []
+            files, durs = [None] * len(texts), [0.0] * len(texts)
+
+            def one(i, tries=2):
+                """একটা দৃশ্য আলাদা করে পড়ানো, পুরোটা পড়া হয়েছে কি না দেখে"""
+                p = workdir / f"voice{i:02d}.mp3"
+                best = None
+                for t in range(tries):
+                    gemini_speak(texts[i].strip(), name, p)
+                    d = duration(p)
+                    best = d
+                    if _cps(texts[i], d) <= MAX_CPS:
+                        break
+                    print(f"  [কণ্ঠ] দৃশ্য {i + 1}: কথা বাদ পড়েছে মনে হচ্ছে ({_cps(texts[i], d):.0f} অক্ষর/সে.) — আবার")
+                files[i], durs[i] = p, best
+
             def do(c, part, depth=0):
+                if len(part) == 1:
+                    one(c)
+                    return
                 joined = "\n\n...\n\n".join(t.strip() for t in part)
                 full = workdir / f"voice_full{c:02d}_{depth}.mp3"
                 try:
@@ -183,18 +212,35 @@ def speak_all(texts, voice, workdir, chunk=9):
                         do(c + h, part[h:], depth + 1)
                         return
                     raise
+                total_cps = _cps(" ".join(part), duration(full))
+                if total_cps > MAX_CPS:
+                    print(f"  [কণ্ঠ] {len(part)}টা দৃশ্য একসাথে পড়াতে কথা বাদ পড়েছে ({total_cps:.0f} অক্ষর/সে.) — "
+                          "প্রতিটা দৃশ্য আলাদা করে পড়ানো হচ্ছে")
+                    for j in range(len(part)):
+                        one(c + j)
+                    return
                 sub = workdir / f"split{c:02d}_{depth}"
                 sub.mkdir(exist_ok=True)
                 f, d = split_by_silence(full, part, sub)
+                bad = [j for j, (t, dd) in enumerate(zip(part, d)) if not (MIN_CPS <= _cps(t, dd) <= MAX_CPS + 3)]
+                if bad:
+                    print(f"  [কণ্ঠ] টুকরো ভুল জায়গায় কাটা হয়েছে (দৃশ্য {', '.join(str(c + j + 1) for j in bad)}) — "
+                          "প্রতিটা দৃশ্য আলাদা করে পড়ানো হচ্ছে")
+                    for j in range(len(part)):
+                        one(c + j)
+                    return
                 for j, (ff, dd) in enumerate(zip(f, d)):
                     target = workdir / f"voice{c + j:02d}.mp3"
                     ff.replace(target)
-                    files.append(target)
-                    durs.append(dd)
+                    files[c + j], durs[c + j] = target, dd
 
-            for c in range(0, len(texts), chunk):
-                do(c, texts[c:c + chunk])
-            print(f"  [কণ্ঠ] Gemini {name} ✓ ({len(texts)}টা দৃশ্য, {-(-len(texts) // chunk)}টা অনুরোধে)")
+            body = len(texts) - 1
+            for c in range(0, body, chunk):
+                do(c, texts[c:min(c + chunk, body)])
+            one(body)  # শেষের দানের ডাক — সবসময় আলাদা
+            for i, t in enumerate(texts):
+                print(f"    দৃশ্য {i + 1}: {durs[i]:.1f} সে. · {_cps(t, durs[i]):.1f} অক্ষর/সে.")
+            print(f"  [কণ্ঠ] Gemini {name} ✓ ({len(texts)}টা দৃশ্য)")
             LAST_VOICE = f"Gemini {name}"
             return files, durs
         except Exception as e:
