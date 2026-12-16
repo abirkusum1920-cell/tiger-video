@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>🎬 TIGER ভিডিও তালিকা</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.5 "Noto Sans Bengali",system-ui,sans-serif;color:#2b1d14;background:#f3ead6}
+header{background:linear-gradient(135deg,#dc2626,#ea580c);color:#fff;padding:18px 16px 16px}
+header h1{margin:0;font-size:23px}header p{margin:4px 0 0;font-size:14px;opacity:.95}
+main{max-width:720px;margin:0 auto;padding:14px 12px 40px}
+.card{background:#fffdf7;border:1.5px solid #e6d3ad;border-radius:18px;padding:14px;margin:0 0 12px;box-shadow:0 4px 14px rgba(80,50,10,.07)}
+.top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;color:#6b5a48}
+.chip{font-weight:700;border-radius:99px;padding:2px 10px;font-size:13px}
+.s{background:#ede9fe;color:#6d28d9}.l{background:#dcfce7;color:#15803d}
+.t{font-weight:700;font-size:17px;margin:6px 0 10px;color:#2b1d14}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+a.b{display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-weight:700;font-size:15px;border-radius:12px;padding:10px 14px;min-height:44px;border:1.5px solid}
+a.dl{background:#dc2626;color:#fff;border-color:#dc2626}
+a.yt{color:#b91c1c;border-color:#fca5a5;background:#fff}
+a.fb{color:#1d4ed8;border-color:#93c5fd;background:#fff}
+a.ig{color:#be185d;border-color:#f9a8d4;background:#fff}
+.na{font-size:13px;color:#8a7763;align-self:center}
+#msg{text-align:center;color:#6b5a48;padding:20px}
+</style></head>
+<body>
+<header><h1>🎬 TIGER ভিডিও তালিকা</h1><p>T.I.G.E.R The Charitable Trust · সিউড়ি, বীরভূম — পোস্ট হওয়া সব ভিডিও, নতুনটা ওপরে। ⬇️ চাপলে ভিডিও ফোনে নামবে।</p></header>
+<main><div id="msg">তালিকা আসছে…</div><div id="list"></div></main>
+<script>
+const REPO="abirkusum1920-cell/tiger-video";
+const bn=s=>String(s).replace(/\d/g,d=>"০১২৩৪৫৬৭৮৯"[d]);
+const MON=["জানুয়ারি","ফেব্রুয়ারি","মার্চ","এপ্রিল","মে","জুন","জুলাই","আগস্ট","সেপ্টেম্বর","অক্টোবর","নভেম্বর","ডিসেম্বর"];
+const stamp=s=>{const m=/(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)/.exec(s||"");return m?Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5],+m[6]):NaN;};
+function el(tag,attrs,...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs||{}))e.setAttribute(k,v);for(const c of kids)if(c!=null)e.append(c);return e;}
+const safe=u=>typeof u==="string"&&u.startsWith("https://")?u:null;
+async function main(){
+  const msg=document.getElementById("msg");
+  try{
+    const [vr,rr]=await Promise.all([
+      fetch(`https://raw.githubusercontent.com/${REPO}/main/state/videos.json?t=${Date.now()}`).then(r=>r.json()),
+      fetch(`https://api.github.com/repos/${REPO}/releases?per_page=100`).then(r=>r.ok?r.json():[]).catch(()=>[])]);
+    const rels=(Array.isArray(rr)?rr:[]).map(r=>{const a=(r.assets||[]).find(x=>/\.mp4$/i.test(x.name));return a?{t:stamp(r.tag_name),url:a.browser_download_url,size:a.size}:null;}).filter(Boolean).sort((a,b)=>a.t-b.t);
+    const used=new Set();
+    const all=(Array.isArray(vr)?vr:[]).map(v=>({...v,t:stamp(v.made_at)})).sort((a,b)=>a.t-b.t);
+    for(const v of all){ // তৈরির পরে সবচেয়ে কাছের ভিডিও ফাইলটা এই ভিডিওর
+      let best=-1;for(let i=0;i<rels.length;i++){if(used.has(i))continue;const d=rels[i].t-v.t;if(d>=-60e3&&d<=3*3600e3&&(best<0||d<rels[best].t-v.t))best=i;}
+      if(best>=0){used.add(best);v.dl=rels[best];}
+    }
+    const vids=all.filter(v=>!v.test&&(v.youtube||v.facebook||v.posted)).reverse();
+    const L=document.getElementById("list");
+    if(!vids.length){msg.textContent="এখনো কোনো ভিডিও পোস্ট হয়নি।";return;}
+    msg.remove();
+    for(const v of vids){
+      const m=/(\d{4})(\d\d)(\d\d)/.exec(v.made_at||"");
+      const date=m?`${bn(+m[3])} ${MON[m[2]-1]} ${bn(m[1])}`:"";
+      const long=v.kind==="long";const sec=Math.round(v.seconds||0);
+      const dur=long?`${bn(Math.floor(sec/60))} মিনিট ${bn(sec%60)} সেকেন্ড`:`${bn(sec)} সেকেন্ড`;
+      const row=el("div",{class:"row"});
+      if(v.dl&&safe(v.dl.url))row.append(el("a",{class:"b dl",href:v.dl.url,download:""},`⬇️ ডাউনলোড (${bn((v.dl.size/1048576).toFixed(0))} MB)`));
+      else row.append(el("span",{class:"na"},"ডাউনলোডের ফাইল পাওয়া যায়নি"));
+      if(safe(v.youtube))row.append(el("a",{class:"b yt",href:v.youtube,target:"_blank",rel:"noopener"},"▶ YouTube"));
+      if(safe(v.facebook))row.append(el("a",{class:"b fb",href:v.facebook,target:"_blank",rel:"noopener"},"f Facebook"));
+      if(safe(v.instagram))row.append(el("a",{class:"b ig",href:v.instagram,target:"_blank",rel:"noopener"},"◎ Instagram"));
+      L.append(el("div",{class:"card"},
+        el("div",{class:"top"},el("span",{class:"chip "+(long?"l":"s")},long?"বড় ভিডিও":"Short"),date,"·",dur),
+        el("div",{class:"t"},String(v.title||"").replace(/\s*\|\s*TIGER ট্রাস্ট, সিউড়ি\s*$/,"")),row));
+    }
+  }catch(e){msg.textContent="তালিকা আনা গেল না — নেট দেখে পাতাটা আবার খুলুন।";}
+}
+main();
+</script>
+</body></html>
