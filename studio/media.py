@@ -448,10 +448,13 @@ def pick(cat, shots, shot_sec, prefer_dates=(), seed=0, orient=None):
         """সভাপতির লেখা বিবরণ আছে কিন্তু এখনো কণ্ঠে বলা হয়নি — এগুলো সবার আগে"""
         return bool(it.get("note")) and it.get("note_said") != it.get("note")
 
-    def fresh(it):
-        return unsaid(it) or (today - datetime.strptime(last_used(it), "%Y-%m-%d")).days >= config.FRESH_DAYS
-
     prefer = set(prefer_dates)
+
+    def fresh(it):
+        gap = (today - datetime.strptime(last_used(it), "%Y-%m-%d")).days
+        # গল্প যে শুক্রবারের কথা বলছে সেই দিনের ছবি — ২ দিন বিরতি দিলেই আবার চলবে,
+        # যাতে কণ্ঠে "১১ ডিসেম্বর" বলার সময় পর্দায় অন্য দিনের তারিখ না আসে
+        return unsaid(it) or gap >= config.FRESH_DAYS or (it.get("date") in prefer and gap >= 2)
 
     def score(it):
         return (0 if unsaid(it) else 1,
