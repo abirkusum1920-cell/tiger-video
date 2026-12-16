@@ -119,7 +119,7 @@ def _prompt(kind, angle, feed, donor_names, donor_secs, photo_notes=()):
 "tags": ১০–১৫টা ট্যাগ (বাংলা আর ইংরেজি মিশিয়ে; যেমন সিউড়ি, বীরভূম, দান, Suri, charity),
 "scenes": মূল গল্প, {lo}–{hi}টা দৃশ্য। প্রতিটা: {{"text": কণ্ঠের কথা ({'১–২ বাক্য' if kind == 'short' else '২–৩ বাক্য'}), "mood": "emotional" বা "hopeful" বা "uplifting"}}।
    মোট কথা {f['words']} শব্দ (শেষের দানের ডাক আর দাতাদের অংশ বাদে)।{donor_part}
-"closing": একেবারে শেষের কথা ({'৩ ছোট বাক্য, ৪৫ শব্দের মধ্যে' if kind == 'short' else '৩–৪ বাক্য'}): থালাপিছু ৫০–৬০ টাকার কথা, স্পষ্ট করে দান করার অনুরোধ, {'পরের শুক্রবারের ' + bn_num(served) + ' জনের থালার কথা মনে করিয়ে, ' if served else ''}দান করতে ফোন বা PhonePe নম্বর ৯৮৩২৮ ৯৯৩০৯,
+"closing": একেবারে শেষের কথা (৩–৪ বাক্য): থালাপিছু ৫০–৬০ টাকার কথা, স্পষ্ট করে দান করার অনুরোধ, {'পরের শুক্রবারের ' + bn_num(served) + ' জনের থালার কথা মনে করিয়ে, ' if served else ''}দান করতে ফোন বা PhonePe নম্বর ৯৮৩২৮ ৯৯৩০৯,
    আর পেজ/চ্যানেল ফলো করার অনুরোধ। শেষ বাক্য: "মানুষের পাশে, মানুষের জন্য।"
 }}"""
 
@@ -150,8 +150,8 @@ def write(kind, angle, feed, donor_names=(), donor_secs=0, photo_notes=()):
             if not dp or (kind == "short" and len(dp.split()) > max(30, donor_secs * 2.6)):
                 dp = donor_template(donor_names, feed)  # খুব লম্বা হলে Short-এর সময় ছাড়িয়ে যায়
             out["donor_praise"] = dp
-        if kind == "short" and len(out["closing"]) > 300:
-            out["closing"] = fixed_closing(feed)
+        if kind == "short":
+            out["closing"] = short_closing(feed)  # Short-এ সময় কম — শেষের ডাক ছোট ও নির্দিষ্ট
         notesmod.ensure_said(out["scenes"], photo_notes)
         out = review.check(out, feedmod.summary_bn(feed) + ("\nদাতাদের নাম: " + ", ".join(donor_names) if donor_names else "")
                            + notesmod.facts_part(photo_notes), kind)
@@ -166,6 +166,14 @@ def write(kind, angle, feed, donor_names=(), donor_secs=0, photo_notes=()):
 
 
 PLATE_LINE = "সাধারণভাবে একটা থালায় ৫০ থেকে ৬০ টাকা খরচ পড়ে, বাড়তি কিছু খাওয়াতে চাইলে সেই অনুযায়ী বাড়ে।"
+
+
+def short_closing(feed):
+    lf = feedmod.last_friday(feed)
+    served = (lf or {}).get("served")
+    return (PLATE_LINE + " "
+            + (f"আসছে শুক্রবার আবার প্রায় {bn_num(served)} জনের থালা ভরাতে দান করুন — " if served else "আসছে শুক্রবারের থালা ভরাতে দান করুন — ")
+            + f"ফোন বা PhonePe {config.PHONE_BN}। পেজটা ফলো করুন। মানুষের পাশে, মানুষের জন্য।")
 
 
 def fixed_closing(feed):
