@@ -3,12 +3,14 @@
  "counts": {
   "gemini-flash-latest": 2,
   "gemini-3.1-flash-tts-preview": 9,
-  "gemini-2.5-flash-preview-tts": 1,
+  "gemini-2.5-flash-preview-tts": 3,
   "gemini-3.5-flash": 3,
-  "gemini-flash-lite-latest": 1
+  "gemini-flash-lite-latest": 3
  },
- "hit": {},
+ "hit": {
+  "gemini-3.1-flash-tts-preview": true
+ },
  "limits_learned": {
-  "gemini-3.1-flash-tts-preview": 11
+  "gemini-3.1-flash-tts-preview": 9
  }
 }
