@@ -76,3 +76,35 @@ def scene_photo(x, photo_notes):
     """লেখকের দৃশ্য থেকে 'photo' চাবি — ঠিক থাকলে ফেরত দেয়"""
     k = _bn(str((x or {}).get("photo") or "").strip().replace(" ", ""))
     return k if k and any(p["key"] == k for p in photo_notes) else None
+
+
+def _words(t):
+    import re
+    return {w for w in re.findall(r"[\u0980-\u09FF]{3,}", t or "")}
+
+
+def ensure_said(scenes, photo_notes):
+    """লেখক কোনো বিবরণের দৃশ্য দেখাতে ভুলে গেলে: সবচেয়ে মেলে এমন দৃশ্যে ছবিটা বসানো,
+    কোনো দৃশ্য না মিললে বিবরণটাই একটা ছোট দৃশ্য হয়ে যোগ হয় — যাতে সভাপতির লেখা কথা বাদ না পড়ে।"""
+    used = {sc.get("photo") for sc in scenes if sc.get("photo")}
+    added = 0
+    for p in photo_notes:
+        if p["key"] in used:
+            continue
+        nw = _words(p["note"])
+        best, score = None, 0
+        for i, sc in enumerate(scenes):
+            if sc.get("photo") or "donor" in sc:
+                continue
+            sh = len(nw & _words(sc["text"]))
+            if sh > score:
+                best, score = i, sh
+        if best is not None and score >= 2:
+            scenes[best]["photo"] = p["key"]
+        else:
+            note = str(p["note"]).strip().rstrip("।.")
+            for a, b in (("আজকের", "সেদিনের"), ("আজ ", "সেদিন ")):
+                note = note.replace(a, b)
+            scenes.insert(min(1 + added, len(scenes)), {"text": f"ছবিতে দেখছেন — {note}।", "mood": "hopeful", "photo": p["key"]})
+            added += 1
+        used.add(p["key"])
