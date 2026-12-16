@@ -179,6 +179,66 @@ def date_png(path, kind, text):
     return path
 
 
+def name_badge(path, kind, name, photo=None):
+    """বড় ভিডিওতে কাজের ছবির ওপর ভেসে থাকা ছোট কার্ড — নিচে বাঁদিকে দাতার নাম (বড়) আর ছবি থাকলে গোল ফ্রেমে।"""
+    f = config.FORMATS[kind]
+    w, h = f["w"], f["h"]
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    name = clean(name)
+    ph = None
+    if photo:
+        try:
+            with Image.open(photo) as im0:
+                ph = ImageOps.exif_transpose(im0).convert("RGB")
+        except Exception:
+            ph = None
+    side = 190 if ph else 0
+    fnt, lines = fit_text(d, name, 760, 84, 48, 2)
+    lh = int(fnt.size * 1.2)
+    tw = max(mixed_len(d, l, fnt) for l in lines)
+    pad = 34
+    bw = pad + (side + 34 if ph else 0) + tw + pad + 10
+    bh = max(side + 2 * pad, lh * len(lines) + 2 * pad + 10)
+    x0, y0 = 70, h - bh - 90
+    shadow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    ImageDraw.Draw(shadow).rounded_rectangle([x0 + 8, y0 + 10, x0 + bw + 8, y0 + bh + 10], 34, fill=(0, 0, 0, 90))
+    img.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(10)))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([x0, y0, x0 + bw, y0 + bh], 34, fill=(255, 250, 238, 242), outline=GOLD + (255,), width=5)
+    tx = x0 + pad
+    if ph:
+        ph = ImageOps.fit(ph, (side, side), Image.LANCZOS, centering=(0.5, 0.35))
+        mask = Image.new("L", (side, side), 0)
+        ImageDraw.Draw(mask).ellipse([0, 0, side - 1, side - 1], fill=255)
+        py = y0 + (bh - side) // 2
+        d.ellipse([tx - 7, py - 7, tx + side + 6, py + side + 6], fill=GOLD + (255,))
+        img.paste(ph, (tx, py), mask)
+        tx += side + 34
+    y = y0 + (bh - lh * len(lines)) / 2
+    for l in lines:
+        draw_mixed(d, (tx, y), l, fnt, GREEN, align="left")
+        y += lh
+    img.save(path)
+    return path
+
+
+def merge_overlays(paths, out):
+    """একাধিক স্বচ্ছ PNG (তারিখ, নামের কার্ড) একটাতে"""
+    paths = [p for p in paths if p]
+    if not paths:
+        return None
+    if len(paths) == 1:
+        return paths[0]
+    with Image.open(paths[0]) as a:
+        base = a.convert("RGBA")
+    for p in paths[1:]:
+        with Image.open(p) as b:
+            base.alpha_composite(b.convert("RGBA"))
+    base.save(out)
+    return out
+
+
 def cream_bg(w, h):
     bg = Image.new("RGBA", (w, h), CREAM + (255,))
     d = ImageDraw.Draw(bg)

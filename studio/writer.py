@@ -86,9 +86,9 @@ def _prompt(kind, angle, feed, donor_names, donor_secs, photo_notes=()):
     donor_part = ""
     if donor_names:
         donor_part = f"""
-"donor_praise": দাতাদের নামের পর্দা দেখানোর সময়ের কথা (প্রায় {donor_secs} সেকেন্ড, {int(donor_secs * 2.1)} শব্দের মতো)।
-   পর্দায় একে একে এই নামগুলো দেখানো হবে: {", ".join(donor_names)}।
-   এতে থাকবে: দাতাদের বড় হৃদয়ের কথা ও আন্তরিক ধন্যবাদ, তাঁদের উৎসাহ দেওয়া যাতে তাঁরা পাশে থাকেন, আর সাধারণ মানুষকে এগিয়ে আসার অনুরোধ।
+"donor_praise": দাতাদের ধন্যবাদ — ছোট্ট (প্রায় {donor_secs} সেকেন্ড, {int(donor_secs * 2.1)} শব্দের মধ্যে, বেশি নয়)।
+   এই সময় পর্দায় কাজের ছবি চলবে, আর দাতাদের নাম/ছবি দেখানো হবে: {", ".join(donor_names)}।
+   শুধু এটুকু: নামগুলো (নিচের নিয়মে), এক লাইনে আন্তরিক ধন্যবাদ, এক লাইনে সবাইকে এগিয়ে আসার অনুরোধ। লম্বা প্রশংসা নয়।
    {"নামগুলো কণ্ঠে বলতে পারো।" if len(donor_names) <= 6 else "সব নাম কণ্ঠে বলার দরকার নেই, 'এই সপ্তাহের সব দাতা' বলে সম্মান জানাও।"}
    দাতাদের সম্পর্কে নাম ছাড়া আর কিছু বানাবে না।"""
     return f"""তুমি T.I.G.E.R The Charitable Trust (সিউড়ি, বীরভূম)-এর জন্য একটা {'Short (খাড়া, ৪০–৭০ সেকেন্ড)' if kind == 'short' else 'বড় ভিডিও (৫–১০ মিনিট)'}-এর
@@ -147,7 +147,7 @@ def write(kind, angle, feed, donor_names=(), donor_secs=0, photo_notes=()):
                "scenes": scenes, "closing": closing, "writer": "gemini"}
         if donor_names:
             dp = str(s.get("donor_praise") or "").strip()
-            if not dp or (kind == "short" and len(dp.split()) > max(30, donor_secs * 2.6)):
+            if not dp or len(dp.split()) > max(22, donor_secs * 2.6):
                 dp = donor_template(donor_names, feed)  # খুব লম্বা হলে Short-এর সময় ছাড়িয়ে যায়
             out["donor_praise"] = dp
         if kind == "short":
@@ -190,13 +190,15 @@ def donor_template(names, feed):
     lf = feedmod.last_friday(feed)
     served = (lf or {}).get("served")
     if len(names) == 1:
-        s = (f"{names[0]}, আপনার বড় হৃদয়কে আমাদের প্রণাম। আপনার দানেই ভরে উঠছে অসহায় মানুষের থালা। "
-             "এভাবেই পাশে থাকুন। আর আপনারা যাঁরা দেখছেন, আপনারাও এগিয়ে আসুন।")
+        s = f"{names[0]}, আপনার দানেই ভরে উঠছে অসহায় মানুষের থালা — অশেষ ধন্যবাদ। আপনারাও এগিয়ে আসুন।"
+    elif len(names) <= 6:
+        s = (f"{', '.join(names[:-1])} আর {names[-1]} — আপনাদের সবাইকে অশেষ ধন্যবাদ। "
+             + (f"আপনাদের জন্যই ভরে উঠেছে {bn_num(served)} মানুষের থালা। " if served else "")
+             + "আপনারাও এগিয়ে আসুন।")
     else:
-        s = ("এই সপ্তাহে যাঁরা পাশে দাঁড়িয়েছেন, তাঁদের সবার বড় হৃদয়কে আমাদের প্রণাম। "
-             "আপনাদের ভালোবাসাতেই প্রতি শুক্রবার জ্বলে ওঠে উনুন। এভাবেই পাশে থাকুন। "
-             + (f"আপনাদের মতো দাতাদের জন্যই ভরে উঠেছে {bn_num(served)} মানুষের থালা। " if served else "")
-             + "আপনিও এগিয়ে আসুন, এই ভালোবাসার মিছিলে যোগ দিন।")
+        s = ("এই সপ্তাহে যাঁরা পাশে দাঁড়িয়েছেন, সেই সব দাতাকে অশেষ ধন্যবাদ। "
+             + (f"আপনাদের জন্যই ভরে উঠেছে {bn_num(served)} মানুষের থালা। " if served else "")
+             + "আপনারাও এগিয়ে আসুন।")
     return s
 
 

@@ -4,6 +4,7 @@
 """
 import argparse
 import json
+import re
 import math
 import os
 import random
@@ -137,14 +138,22 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None, donor_t
         else:
             print("🎖️ দাতা সম্মান চালু, কিন্তু নতুন কোনো দাতা নেই — আজ সাধারণ ভিডিও")
 
-    donor_names = []
+    donor_names, donor_photos = [], {}
     if not honour:
         photo_notes = notesmod.choose(fresh + old, kind)
         if len(fresh) < shots_needed:
             donor_names = feedmod.week_donors(data, limit=4 if kind == "short" else 24)
             if donor_names:
                 print(f"🙏 ছবি কম — দাতাদের নামের পর্দা থাকবে ({len(donor_names)} জন)")
-        donor_secs = round(len(donor_names) * (3.0 if kind == "short" else 3.4) + (4 if len(donor_names) > 1 else 0))
+        donor_secs = round(len(donor_names) * (2.0 if kind == "short" else 2.6) + 3) if donor_names else 0
+        if donor_names:
+            def _norm(x):
+                return re.sub(r"\s+", " ", str(x or "")).strip().lower()
+            profs = donor.load_profiles(work)
+            byname = {_norm(p["name"]): p["photo"] for p in profs.values() if p.get("photo")}
+            donor_photos = {nm: byname.get(_norm(nm)) for nm in donor_names if byname.get(_norm(nm))}
+            if donor_photos:
+                print(f"🖼️ দাতার নিজের ছবি আছে: {', '.join(donor_photos)}")
 
         recent = load_state("angles.json", {}).get(kind, [])
         ang = writer.choose_angle(kind, data, recent, angle)
@@ -191,7 +200,7 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None, donor_t
                 return pool.pop(idx)
         return pool.pop(0)
 
-    def media_shot(dur, tries=0, want=None):
+    def media_shot(dur, tries=0, want=None, badge=None):
         nonlocal k, thumb_src
         if want is not None:
             e = want
@@ -208,11 +217,13 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None, donor_t
             print(f"  ⚠️ {it['name']} আনা গেল না ({str(ex)[:100]}) — পরেরটা")
             if tries >= 6:
                 raise RuntimeError("পরপর কয়েকটা ছবি/ভিডিও Drive থেকে আনা গেল না") from ex
-            return media_shot(dur, tries + 1)
+            return media_shot(dur, tries + 1, badge=badge)
         clip = work / f"c{k:03d}.mp4"
         ov = None
         if it.get("date"):
             ov = render.date_png(work / f"d{k:03d}.png", kind, media.bn_date(it["date"]))
+        if badge:
+            ov = render.merge_overlays([ov, badge], work / f"o{k:03d}.png")
         if mk == "video":
             sd = float(it.get("dur") or render.duration(path))
             cap = media.capacity(it, shot_sec)
@@ -252,23 +263,26 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None, donor_t
                 if c:
                     clips.append(c)
         elif has_donor and i == n_body:
-            served = (lf or {}).get("served")
-            if len(donor_names) == 1:
-                png = render.donor_card(work / f"n{k:03d}.jpg", kind, donor_names[0], rnd.choice(SINGLE_LINES))
-                clips.append(render.still_clip(png, d, kind, work / f"c{k:03d}.mp4"))
-                k += 1
-            else:
-                last_line = (f"আপনাদের মতো দাতাদের জন্যই ভরে উঠেছে {media.bn_num(served)} মানুষের থালা" if served
-                             else "আপনাদের মতো দাতাদের জন্যই ভরে উঠছে অসহায় মানুষের থালা")
-                tail = min(4.5, d * 0.3)
-                each = (d - tail) / len(donor_names)
-                for nm in donor_names:
-                    png = render.donor_card(work / f"n{k:03d}.jpg", kind, nm)
-                    clips.append(render.still_clip(png, each, kind, work / f"c{k:03d}.mp4", fade_in=0.2))
-                    k += 1
-                png = render.line_card(work / f"n{k:03d}.jpg", kind, last_line)
-                clips.append(render.still_clip(png, tail, kind, work / f"c{k:03d}.mp4"))
-                k += 1
+            # দাতাদের অংশ: নামের কার্ডের পর্দা নয় — কাজের ছবি/ভিডিও চলে।
+            # Short: দাতার নিজের ছবি থাকলে শুধু সেই ছবি; বড় ভিডিও: কাজের ছবির ওপর ছোট কার্ডে নাম (আর ছবি থাকলে ছবি)।
+            each = d / len(donor_names)
+            for nm in donor_names:
+                photo = donor_photos.get(nm)
+                if kind == "short":
+                    if photo:
+                        clips.append(render.photo_clip(photo, each, kind, work / f"c{k:03d}.mp4", k, None, work))
+                        k += 1
+                    else:
+                        c = media_shot(each)
+                        if c:
+                            clips.append(c)
+                else:
+                    badge = render.name_badge(work / f"b{k:03d}.png", kind, nm, photo)
+                    n2 = max(1, round(each / 6.0))
+                    for _ in range(n2):
+                        c = media_shot(each / n2, badge=badge)
+                        if c:
+                            clips.append(c)
         else:  # শেষের দানের ডাক
             logo_t = min(4.5, d * 0.4)
             num_t = min(4.0, max(0.0, d - logo_t))
