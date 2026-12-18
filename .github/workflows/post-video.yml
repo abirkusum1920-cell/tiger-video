@@ -1,0 +1,123 @@
+name: "📤 সন্ধ্যা ৭টায় পোস্ট (আজকের ভিডিও)"
+
+on:
+  schedule:
+    # ভারতের সময় সন্ধ্যা ৭:০০, তারপর ব্যাকআপ ৭:১৫ ও ৭:৪৫।
+    # যে ভিডিও রাত ১টায় (বা পরে) তৈরি হয়ে পোস্ট হওয়ার অপেক্ষায় আছে, এটা সেটাই পোস্ট করে।
+    - cron: "30 13 * * *"
+    - cron: "45 13 * * *"
+    - cron: "15 14 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tiger-video
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: পোস্ট করার ভিডিও খোঁজা
+        id: find
+        run: |
+          python3 - <<'PY'
+          import json, os, datetime
+          out = os.environ["GITHUB_OUTPUT"]
+          now = datetime.datetime.utcnow() + datetime.timedelta(hours=5, minutes=30)
+          def done(tag="", made=""):
+              open(out, "a").write(f"tag={tag}\nmade={made}\n")
+          if now.hour < 19:
+              print(f"⏸️ এখন ভারতের সময় {now:%H:%M} — ৭টার আগে, তাই আজ পোস্ট হবে না")
+              done(); raise SystemExit(0)
+          try:
+              rows = json.load(open("state/videos.json", encoding="utf-8"))
+          except Exception:
+              rows = []
+          cut = now - datetime.timedelta(hours=30)
+          cands = []
+          for r in rows:
+              if r.get("test") or r.get("posted") or not r.get("release"):
+                  continue
+              try:
+                  t = datetime.datetime.strptime(str(r.get("made_at")), "%Y%m%d-%H%M%S")
+              except ValueError:
+                  continue
+              if t >= cut:
+                  cands.append((t, r))
+          if not cands:
+              print("ℹ️ পোস্ট করার মতো নতুন ভিডিও নেই (আগেই পোস্ট হয়ে গেছে, বা আজ তৈরি হয়নি)")
+              done(); raise SystemExit(0)
+          t, r = max(cands, key=lambda x: x[0])
+          print(f"📤 পোস্ট হবে: {r.get('title')} (তৈরি {r.get('made_at')})")
+          done(r["release"], r["made_at"])
+          PY
+
+      - uses: actions/setup-python@v5
+        if: steps.find.outputs.tag != ''
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Python প্যাকেজ
+        if: steps.find.outputs.tag != ''
+        run: pip install -q -r requirements.txt
+
+      - name: রিলিজ থেকে ভিডিও নামানো
+        if: steps.find.outputs.tag != ''
+        run: |
+          TAG="${{ steps.find.outputs.tag }}"
+          mkdir -p dl
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D dl -p "video-*.mp4" -p info.json -p thumbnail.jpg -p script_bn.md
+          mv dl/video-*.mp4 dl/video.mp4
+          echo "OUT_DIR=$GITHUB_WORKSPACE/dl" >> $GITHUB_ENV
+          echo "RELEASE_TAG=$TAG" >> $GITHUB_ENV
+
+      - name: YouTube-এ পোস্ট
+        if: steps.find.outputs.tag != ''
+        continue-on-error: true
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_PRIVACY: ${{ vars.YT_PRIVACY }}
+        run: |
+          if [ -z "$YT_REFRESH_TOKEN" ]; then echo "### ⏸️ YouTube-এর চাবি এখনো বসানো হয়নি" >> $GITHUB_STEP_SUMMARY; exit 0; fi
+          python -u -m studio.publish "$OUT_DIR"
+
+      - name: Facebook পেজে পোস্ট
+        if: steps.find.outputs.tag != ''
+        continue-on-error: true
+        env:
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_ID: ${{ vars.FB_PAGE_ID }}
+        run: |
+          if [ -z "$FB_PAGE_TOKEN" ]; then echo "### ⏸️ Facebook-এর চাবি এখনো বসানো হয়নি" >> $GITHUB_STEP_SUMMARY; exit 0; fi
+          python -u -m studio.facebook "$OUT_DIR"
+
+      - name: Instagram-এ পোস্ট (শুধু Short)
+        if: steps.find.outputs.tag != ''
+        continue-on-error: true
+        env:
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_ID: ${{ vars.FB_PAGE_ID }}
+        run: |
+          if [ -z "$FB_PAGE_TOKEN" ]; then exit 0; fi
+          python -u -m studio.instagram "$OUT_DIR"
+
+      - name: হিসাব রাখা
+        if: always() && steps.find.outputs.tag != ''
+        run: |
+          python -m studio.record "$OUT_DIR" || true
+          git config user.name "tiger-video-bot"
+          git config user.email "tiger-video-bot@users.noreply.github.com"
+          git add state/
+          git commit -m "পোস্টের হিসাব $(TZ=Asia/Kolkata date +%d/%m\ %H:%M)" || exit 0
+          for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done

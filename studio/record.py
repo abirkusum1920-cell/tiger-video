@@ -1,5 +1,6 @@
 """পোস্টের ফল state/videos.json-এ লিখে রাখা (পরের দিন Short না বড়, ঠিক করতে এটাই দেখা হয়)।"""
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -16,13 +17,23 @@ def main(folder):
         if p.exists():
             j = json.loads(p.read_text(encoding="utf-8"))
             row[name] = j.get("url") or j.get("permalink") or j.get("skipped") or j.get("video_id")
-    row["posted"] = bool(row.get("youtube") or row.get("facebook")) and not info.get("test")
+    if os.environ.get("RELEASE_TAG"):
+        row["release"] = os.environ["RELEASE_TAG"]
     p = config.STATE / "videos.json"
     try:
         rows = json.loads(p.read_text(encoding="utf-8"))
     except Exception:
         rows = []
-    rows.append(row)
+    # একই ভিডিওর সারি থাকলে নতুন তথ্য দিয়ে আপডেট করা হয় (সন্ধ্যা ৭টার পোস্ট-কাজ এভাবে লেখে)
+    old = next((x for x in rows if x.get("made_at") == row["made_at"]), None)
+    if old is not None:
+        for k, v in row.items():
+            if v not in (None, ""):
+                old[k] = v
+        row = old
+    else:
+        rows.append(row)
+    row["posted"] = bool(row.get("youtube") or row.get("facebook")) and not row.get("test")
     p.parent.mkdir(exist_ok=True)
     p.write_text(json.dumps(rows[-200:], ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(row, ensure_ascii=False))

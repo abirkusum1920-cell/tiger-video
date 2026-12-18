@@ -2,8 +2,12 @@ name: "🎬 TIGER ভিডিও তৈরি ও পোস্ট"
 
 on:
   schedule:
-    # GitHub-এর ঘড়ি মাঝে মাঝে অনেক দেরি করে, তাই বিকেলে ৪ বার ডাকা হয় (ভারতের সময় ৩:০৭, ৪:০৭, ৫:০৭, ৬:০৭)।
-    # প্রথম যেটা চালু হয় সেটাই ভিডিও বানিয়ে সন্ধ্যা ৭টায় পোস্ট করে; বাকিগুলো আজকের ভিডিও দেখে থেমে যায়।
+    # রোজ রাত ১টায় ভিডিও বানানো শুরু হয় (ভারতের সময়), ২টা ও ৩টায় ব্যাকআপ।
+    # বানানো শেষ হলে ভিডিও সন্ধ্যা ৭টা পর্যন্ত অপেক্ষা করে — ৭টার আগে শেষ হলে ৭টায় পোস্ট হয়, ৭টার পরে শেষ হলে সঙ্গে সঙ্গে পোস্ট হয়।
+    - cron: "30 19 * * *"
+    - cron: "30 20 * * *"
+    - cron: "30 21 * * *"
+    # বিকেলের ব্যাকআপ (ভারতের সময় ৩:০৭, ৪:০৭, ৫:০৭, ৬:০৭) — আজকের ভিডিও আগেই হয়ে থাকলে কিছু করে না।
     - cron: "37 9 * * *"
     - cron: "37 10 * * *"
     - cron: "37 11 * * *"
@@ -62,6 +66,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: পোস্ট এখনই হবে কি না
+        env:
+          FORCE: ${{ inputs.post_now && '1' || '' }}
+        run: |
+          python3 - <<'PY'
+          import os, datetime
+          now = datetime.datetime.utcnow() + datetime.timedelta(hours=5, minutes=30)
+          ok = os.environ.get("POST") == "1" and os.environ.get("TEST") != "1" and os.environ.get("PREVIEW") != "1" and (now.hour >= 19 or os.environ.get("FORCE") == "1")
+          if ok:
+              open(os.environ["GITHUB_ENV"], "a").write("POST_NOW=1\n")
+          print(f"ভারতের সময় {now:%H:%M} — " + ("সন্ধ্যা ৭টার পরে, তাই এখনই পোস্ট হবে" if ok else "৭টার আগে, তাই এখন পোস্ট হবে না (সন্ধ্যা ৭টায় আলাদা কাজ পোস্ট করবে)"))
+          PY
+
       - name: আজকের ভিডিও আগেই হয়ে গেছে কি না
         if: github.event_name == 'schedule' || inputs.daily
         run: |
@@ -69,11 +86,6 @@ jobs:
           import json, os, datetime
           now = datetime.datetime.utcnow() + datetime.timedelta(hours=5, minutes=30)
           today = now.strftime("%Y%m%d")
-          if now.hour < 15 or now.hour >= 23:
-              # GitHub দেরি করে সকালে/গভীর রাতে চালু করলে — কিছু না করে থামা (সকালে কখনো পোস্ট নয়)
-              print(f"⏸️ এখন ভারতের সময় {now:%H:%M} — পোস্টের সময়ের বাইরে, তাই কিছু করা হল না")
-              open(os.environ["GITHUB_ENV"], "a").write("SKIP=1\n")
-              raise SystemExit(0)
           try:
               v = json.load(open("state/videos.json", encoding="utf-8"))
           except Exception:
@@ -133,16 +145,8 @@ jobs:
             "${D}${TAG}.mp4" "${D}thumbnail.jpg" "${D}info.json" "${D}script_bn.md"
           echo "📥 ভিডিও: ${{ github.server_url }}/${{ github.repository }}/releases/tag/$TAG" >> $GITHUB_STEP_SUMMARY
 
-      - name: সন্ধ্যা ৭টা পর্যন্ত অপেক্ষা
-        if: env.POST == '1' && env.TEST != '1' && env.PREVIEW != '1' && env.SKIP != '1' && !inputs.post_now
-        run: |
-          NOW=$(TZ=Asia/Kolkata date +%s)
-          TGT=$(TZ=Asia/Kolkata date -d "today 19:00" +%s)
-          W=$((TGT - NOW))
-          if [ $W -gt 0 ] && [ $W -lt 14000 ]; then echo "⏳ ৭টা পর্যন্ত $W সেকেন্ড অপেক্ষা"; sleep $W; fi
-
       - name: YouTube-এ পোস্ট
-        if: env.POST == '1' && env.TEST != '1' && env.PREVIEW != '1' && env.SKIP != '1'
+        if: env.POST_NOW == '1' && env.SKIP != '1'
         continue-on-error: true
         env:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
@@ -154,7 +158,7 @@ jobs:
           python -u -m studio.publish "$OUT_DIR"
 
       - name: Facebook পেজে পোস্ট
-        if: env.POST == '1' && env.TEST != '1' && env.PREVIEW != '1' && env.SKIP != '1'
+        if: env.POST_NOW == '1' && env.SKIP != '1'
         continue-on-error: true
         env:
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
@@ -164,7 +168,7 @@ jobs:
           python -u -m studio.facebook "$OUT_DIR"
 
       - name: Instagram-এ পোস্ট (শুধু Short)
-        if: env.POST == '1' && env.TEST != '1' && env.PREVIEW != '1' && env.SKIP != '1'
+        if: env.POST_NOW == '1' && env.SKIP != '1'
         continue-on-error: true
         env:
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
