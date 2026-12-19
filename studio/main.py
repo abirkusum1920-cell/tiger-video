@@ -178,6 +178,9 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None, donor_t
     protect = {i for i, sc in enumerate(script["scenes"]) if "donor" in sc or "photo" in sc}
     durs, tempo, keep = fit_lengths(kind, vdurs, n_body, protect)
     print(f"🔊 কণ্ঠ: {tts.LAST_VOICE} · মোট {sum(durs[i] for i in keep):.1f} সে. (গতি ×{tempo:.2f})")
+    hold = "" if tts.LAST_VOICE.startswith("Gemini") else f"Gemini কণ্ঠ পাওয়া যায়নি ({tts.LAST_VOICE}) — ভিডিও পোস্ট আটকানো হল, দেখে নিন"
+    if hold:
+        print("⏸️", hold)
 
     # ---- দৃশ্য সাজানো ----
     pool = fresh + old
@@ -331,7 +334,8 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None, donor_t
     info = {"title": script["title"], "description": desc, "tags": script["tags"], "kind": kind,
             "angle": ang, "writer": script.get("writer"), "voice": tts.LAST_VOICE, "seconds": round(secs, 1),
             "donor_cards": donor_names if has_donor else [], "honoured": [d["name"] for d in honour], "shots": shot_log, "test": bool(test or preview or data.get("test")),
-            "feed_time": data.get("generated_at"), "made_at": stamp, "media_ids": sorted(set(used_ids))}
+            "feed_time": data.get("generated_at"), "made_at": stamp, "media_ids": sorted(set(used_ids)),
+            "hold": hold}
     (out / "info.json").write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding="utf-8")
     script_md = [f"# {script['title']}", "", f"ধরন: {kind} · বিষয়: {ang} · {secs:.1f} সেকেন্ড", ""]
     for n, i in enumerate(keep):

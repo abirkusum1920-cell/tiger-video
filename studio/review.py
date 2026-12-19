@@ -65,11 +65,21 @@ def _set(out, key, text):
         out["closing"] = text
 
 
+_TOTAL_RE = re.compile(r"(মোট|সপ্তাহের|এই সপ্তাহে).{0,40}(দান|অনুদান|জমা)")
+
+
+def _drop_totals(t):
+    """দানের মোট অঙ্ক বা মোট দানের সংখ্যা কণ্ঠে যাবে না — ওই বাক্যটা বাদ।"""
+    parts = re.split(r"(?<=।)", t)
+    kept = [p for p in parts if not (_TOTAL_RE.search(p) and re.search(r"[0-9০-৯]", p))]
+    return "".join(kept).strip() if len(kept) != len(parts) else t
+
+
 def check(out, facts, kind):
     """out = লেখক যা লিখেছে; facts = যে তথ্য দিয়ে লেখা হয়েছে (লেখা)। ফেরত: ঠিক করা out।"""
     # ১. জানা ভুল শব্দ
     for key, t in _lines(out):
-        nt = _word_fixes(t)
+        nt = _drop_totals(_word_fixes(t))
         if nt != t:
             _set(out, key, nt)
     for k in ("title", "description", "thumb_text"):

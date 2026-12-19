@@ -164,11 +164,22 @@ def split_by_silence(audio, texts, workdir):
 
 
 MAX_CPS = 18.0   # এর চেয়ে দ্রুত মানে কথা বাদ পড়েছে (আগের ভালো ভিডিওগুলোতে Charon বাংলায় মোটামুটি ১২–১৫ অক্ষর/সেকেন্ড)
-MIN_CPS = 6.0    # এর চেয়ে ধীর মানে টুকরো ভুল জায়গায় কাটা
+MIN_CPS = 8.0    # এর চেয়ে ধীর মানে কথা বাদ পড়েছে বা টুকরো ভুল জায়গায় কাটা (আগে ৬ ছিল, তাই ধীর-বাদ-পড়া দৃশ্য ধরা পড়ত না)
 
 
 def _cps(text, dur):
     return len(text.strip()) / max(0.3, dur)
+
+
+def trim_long_silence(path, workdir):
+    """কণ্ঠের ভেতরে ২ সেকেন্ডের বেশি নীরবতা থাকলে ০.৫ সেকেন্ডে নামিয়ে আনা — যাতে মিউজিক একা চলতে না পারে।"""
+    out = workdir / (path.stem + "_t.mp3")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(path), "-af",
+                    "silenceremove=stop_periods=-1:stop_duration=2:stop_threshold=-45dB:stop_silence=0.5", str(out)],
+                   capture_output=True)
+    if out.exists() and duration(out) > 0.3 and duration(out) < duration(path) - 0.3:
+        return out
+    return path
 
 
 def speak_all(texts, voice, workdir, chunk=9):
@@ -191,9 +202,9 @@ def speak_all(texts, voice, workdir, chunk=9):
                     gemini_speak(texts[i].strip(), name, p)
                     d = duration(p)
                     best = d
-                    if _cps(texts[i], d) <= MAX_CPS:
+                    if MIN_CPS <= _cps(texts[i], d) <= MAX_CPS:
                         break
-                    print(f"  [কণ্ঠ] দৃশ্য {i + 1}: কথা বাদ পড়েছে মনে হচ্ছে ({_cps(texts[i], d):.0f} অক্ষর/সে.) — আবার")
+                    print(f"  [কণ্ঠ] দৃশ্য {i + 1}: কথা বাদ পড়েছে বা অস্বাভাবিক ধীর ({_cps(texts[i], d):.0f} অক্ষর/সে.) — আবার")
                 files[i], durs[i] = p, best
 
             def do(c, part, depth=0):
@@ -238,6 +249,11 @@ def speak_all(texts, voice, workdir, chunk=9):
             for c in range(0, body, chunk):
                 do(c, texts[c:min(c + chunk, body)])
             one(body)  # শেষের দানের ডাক — সবসময় আলাদা
+            for i in range(len(texts)):
+                nf = trim_long_silence(files[i], workdir)
+                if nf != files[i]:
+                    print(f"  [কণ্ঠ] দৃশ্য {i + 1}: লম্বা নীরবতা ছেঁটে দেওয়া হল ({durs[i]:.1f} → {duration(nf):.1f} সে.)")
+                    files[i], durs[i] = nf, duration(nf)
             for i, t in enumerate(texts):
                 print(f"    দৃশ্য {i + 1}: {durs[i]:.1f} সে. · {_cps(t, durs[i]):.1f} অক্ষর/সে.")
             print(f"  [কণ্ঠ] Gemini {name} ✓ ({len(texts)}টা দৃশ্য)")

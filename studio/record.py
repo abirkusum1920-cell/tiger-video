@@ -11,7 +11,8 @@ def main(folder):
     d = Path(folder)
     info = json.loads((d / "info.json").read_text(encoding="utf-8"))
     row = {"made_at": info.get("made_at"), "kind": info.get("kind"), "title": info.get("title"),
-           "angle": info.get("angle"), "seconds": info.get("seconds"), "test": info.get("test")}
+           "angle": info.get("angle"), "seconds": info.get("seconds"), "test": info.get("test"),
+           "hold": info.get("hold") or ""}
     for name in ("youtube", "facebook", "instagram"):
         p = d / f"{name}.json"
         if p.exists():

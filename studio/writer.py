@@ -140,6 +140,8 @@ def write(kind, angle, feed, donor_names=(), donor_secs=0, photo_notes=()):
         closing = str(s.get("closing") or "").strip()
         if "৯৮৩২৮" not in closing and "9832899309" not in closing.replace(" ", ""):
             closing = fixed_closing(feed)
+        if "ফলো" not in closing:  # পেজ ফলো করার অনুরোধ বাধ্যতামূলক
+            closing = closing + " পেজটা ফলো করুন।"
         if "৫০" not in closing:  # থালাপিছু খরচের কথা প্রতিটা ভিডিওতে থাকবেই
             closing = PLATE_LINE + " " + closing
         out = {"title": str(s.get("title") or "").strip(), "thumb_text": str(s.get("thumb_text") or "").strip(),

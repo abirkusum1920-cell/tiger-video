@@ -44,7 +44,7 @@ jobs:
           cut = now - datetime.timedelta(hours=30)
           cands = []
           for r in rows:
-              if r.get("test") or r.get("posted") or not r.get("release"):
+              if r.get("test") or r.get("posted") or r.get("hold") or not r.get("release"):
                   continue
               try:
                   t = datetime.datetime.strptime(str(r.get("made_at")), "%Y%m%d-%H%M%S")
@@ -120,4 +120,4 @@ jobs:
           git config user.email "tiger-video-bot@users.noreply.github.com"
           git add state/
           git commit -m "পোস্টের হিসাব $(TZ=Asia/Kolkata date +%d/%m\ %H:%M)" || exit 0
-          for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done
+          bash tools/push_state.sh || true

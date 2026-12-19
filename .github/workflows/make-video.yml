@@ -82,6 +82,7 @@ jobs:
       - name: আজকের ভিডিও আগেই হয়ে গেছে কি না
         if: github.event_name == 'schedule' || inputs.daily
         run: |
+          git pull --rebase -q || true   # সবসময় সর্বশেষ তালিকা দেখে নেওয়া (একই দিনে দুবার বানানো এড়াতে)
           python3 - <<'PY'
           import json, os, datetime
           now = datetime.datetime.utcnow() + datetime.timedelta(hours=5, minutes=30)
@@ -145,6 +146,12 @@ jobs:
             "${D}${TAG}.mp4" "${D}thumbnail.jpg" "${D}info.json" "${D}script_bn.md"
           echo "📥 ভিডিও: ${{ github.server_url }}/${{ github.repository }}/releases/tag/$TAG" >> $GITHUB_STEP_SUMMARY
 
+      - name: কণ্ঠ ঠিক না থাকলে পোস্ট আটকানো
+        if: env.SKIP != '1'
+        run: |
+          H=$(python3 -c "import json;print(json.load(open('$OUT_DIR/info.json',encoding='utf-8')).get('hold',''))")
+          if [ -n "$H" ]; then echo "POST_NOW=" >> $GITHUB_ENV; echo "### ⏸️ $H" >> $GITHUB_STEP_SUMMARY; fi
+
       - name: YouTube-এ পোস্ট
         if: env.POST_NOW == '1' && env.SKIP != '1'
         continue-on-error: true
@@ -185,4 +192,4 @@ jobs:
           git config user.email "tiger-video-bot@users.noreply.github.com"
           git add state/
           git commit -m "ভিডিওর হিসাব $(TZ=Asia/Kolkata date +%d/%m\ %H:%M)" || exit 0
-          for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done
+          bash tools/push_state.sh || true
