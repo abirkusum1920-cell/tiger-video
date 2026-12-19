@@ -31,4 +31,4 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -q -r requirements.txt
-      - run: python -u tools/hide_post.py "${{ inputs.youtube_id }}" "${{ inputs.facebook_video_id }}"
+      - run: python -u -m tools.hide_post "${{ inputs.youtube_id }}" "${{ inputs.facebook_video_id }}"
