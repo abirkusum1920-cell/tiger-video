@@ -22,7 +22,7 @@ LINES = [
 RECEIPT_LINES = {1, 2, 3}          # এই তিনটি বাক্যের সময় একটি রসিদ দেখানো হবে
 END_LINE = len(LINES) - 1          # শেষ বাক্যের সময় শেষের পর্দা
 MOODS = ["emotional"] * 4 + ["hopeful"] * 3 + ["uplifting", "hopeful"]
-RECEIPT_IMG = Path("reel") / "sample_receipt.jpg"
+RECEIPT_NAME = "রসিদ নমুনা"   # ড্রাইভ ফোল্ডারে এই নামে শুরু হওয়া ছবি — শুধু নমুনা রিলে ব্যবহার হয়
 OUT = Path(os.environ.get("REEL_OUT", "reel_out"))
 
 
@@ -54,7 +54,52 @@ def video_piece(src, dur, out):
     return out
 
 
+def sheets():
+    """খাড়া ভিডিওগুলোর ফ্রেম দেখার জন্য ছবি-তালিকা (কোনটায় মানুষ খাচ্ছে, দেখার জন্য)।"""
+    OUT.mkdir(exist_ok=True)
+    cat = media.load_catalog()
+    items = [v for v in (cat.values() if isinstance(cat, dict) else cat)
+             if v.get("kind") == "video" and not v.get("gone") and v.get("h", 0) > v.get("w", 0)]
+    rows = []
+    for v in items:
+        p = media.fetch(v)
+        d = render.duration(p)
+        frames = []
+        for k in range(6):
+            t = d * (k + 0.5) / 6
+            fo = OUT / f"f_{v['name']}_{k}.jpg"
+            render.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{t:.2f}", "-i", str(p),
+                        "-frames:v", "1", "-vf", "scale=120:-2", str(fo)])
+            frames.append(fo)
+        rows.append((v["name"], d, frames))
+    names = []
+    for n, (name, d, frames) in enumerate(rows):
+        names.append(f"{n + 1}:{name} ({d:.0f}s)")
+        if n % 5 == 4 or n == len(rows) - 1:
+            pass
+    (OUT / "list.txt").write_text("\n".join(names), encoding="utf-8")
+    for start in range(0, len(rows), 5):
+        chunk = rows[start:start + 5]
+        ins = []
+        for _, _, frames in chunk:
+            ins += [str(f) for f in frames]
+        out = OUT / f"sheet_{start // 5 + 1}.jpg"
+        cmd = ["ffmpeg", "-y", "-loglevel", "error"]
+        for f in ins:
+            cmd += ["-i", f]
+        cmd += ["-filter_complex", "".join(f"[{i}:v]" for i in range(len(ins))) +
+                f"xstack=inputs={len(ins)}:layout=" + "|".join(
+                    f"{(i % 6) * 120}_{(i // 6) * 213}" for i in range(len(ins))) + "[o]",
+                "-map", "[o]", "-frames:v", "1", str(out)]
+        render.run(cmd)
+        for f in ins:
+            Path(f).unlink(missing_ok=True)
+    print(f"✅ {len(rows)}টা ভিডিওর ছবি-তালিকা তৈরি")
+
+
 def main():
+    if os.environ.get("REEL_MODE") == "sheets":
+        return sheets()
     OUT.mkdir(exist_ok=True)
     work = Path("reel_work")
     work.mkdir(exist_ok=True)
@@ -67,7 +112,14 @@ def main():
 
     clips = []
     srcs = vertical_clips(len(LINES))
-    receipt_ok = RECEIPT_IMG.exists()
+    receipt = None
+    cat = media.sync()
+    for v in (cat.values() if isinstance(cat, dict) else cat):
+        if v.get("kind") == "photo" and not v.get("gone") and v.get("name", "").startswith(RECEIPT_NAME):
+            receipt = v
+            break
+    receipt_ok = receipt is not None
+    receipt_path = media.prepare({"item": receipt})[0] if receipt_ok else None
     shown_receipt = False
     for i, d in enumerate(durs):
         out = work / f"c{i:02d}.mp4"
@@ -75,7 +127,7 @@ def main():
             png = render.end_card(work / f"e{i:02d}.jpg", "short", with_logo=True)
             clips.append(render.still_clip(png, d, "short", out, fade_in=0.5, zoom=False))
         elif i in RECEIPT_LINES and receipt_ok and not shown_receipt:
-            clips.append(render.photo_clip(RECEIPT_IMG, d, "short", out, i, None, work))
+            clips.append(render.photo_clip(receipt_path, d, "short", out, i, None, work))
             shown_receipt = True
         else:
             v = srcs[i % len(srcs)]

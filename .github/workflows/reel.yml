@@ -1,7 +1,12 @@
 name: "🎞️ নমুনা রিল (পোস্ট হবে না)"
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "sheets = ভিডিওর ফ্রেম তালিকা, খালি = রিল"
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -28,6 +33,8 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           DRIVE_API_KEY: ${{ secrets.DRIVE_API_KEY }}
           MALE_VOICE: Charon
+        env:
+          REEL_MODE: ${{ inputs.mode }}
         run: python -u -m studio.reel
       - name: ফাইল রিলিজে রাখা (কোথাও পোস্ট হবে না)
         if: success()
