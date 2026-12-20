@@ -1,0 +1,40 @@
+name: "🎞️ নমুনা রিল (পোস্ট হবে না)"
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: reel
+  cancel-in-progress: false
+
+jobs:
+  reel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: ইনস্টল
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core libraqm0 >/dev/null
+          pip install -q -r requirements.txt
+      - name: নমুনা রিল বানানো
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          DRIVE_API_KEY: ${{ secrets.DRIVE_API_KEY }}
+          MALE_VOICE: Charon
+        run: python -u -m studio.reel
+      - name: ফাইল রিলিজে রাখা (কোথাও পোস্ট হবে না)
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="reel-$(date -u +%Y%m%d-%H%M%S)"
+          gh release create "$TAG" --prerelease --title "নমুনা রিল $TAG" \
+            --notes "নমুনা — কোথাও পোস্ট করা হয়নি।" reel_out/reel.mp4 reel_out/script_bn.md
+          echo "📥 ডাউনলোড: ${{ github.server_url }}/${{ github.repository }}/releases/tag/$TAG" >> $GITHUB_STEP_SUMMARY
