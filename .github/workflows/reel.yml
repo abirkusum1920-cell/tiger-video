@@ -33,7 +33,6 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           DRIVE_API_KEY: ${{ secrets.DRIVE_API_KEY }}
           MALE_VOICE: Charon
-        env:
           REEL_MODE: ${{ inputs.mode }}
         run: python -u -m studio.reel
       - name: ফাইল রিলিজে রাখা (কোথাও পোস্ট হবে না)
