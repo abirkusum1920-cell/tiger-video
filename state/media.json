@@ -1120,7 +1120,9 @@
   "id": "parts-IMG_20261218_095825.jpg",
   "name": "IMG_20261218_095825.jpg",
   "kind": "photo",
-  "used": [],
+  "used": [
+   "2026-12-21"
+  ],
   "parts": [
    "1Xue9dKo8ryxHW7r3vBZJyDq55i9QJnjr",
    "15Q2zUKnup_163Y03dNw75NCnMaljg4mB",
@@ -1133,13 +1135,16 @@
   "w": 1920,
   "h": 2560,
   "hash": "4e79472b9723073f471e175e0fc64d96de336cd6ae543e8c349c79d63397659a",
-  "note": "সবজি কাটা ও রান্নার প্রস্তুতি চলছে।"
+  "note": "সবজি কাটা ও রান্নার প্রস্তুতি চলছে।",
+  "note_said": "সবজি কাটা ও রান্নার প্রস্তুতি চলছে।"
  },
  "parts-IMG_20261218_095835.jpg": {
   "id": "parts-IMG_20261218_095835.jpg",
   "name": "IMG_20261218_095835.jpg",
   "kind": "photo",
-  "used": [],
+  "used": [
+   "2026-12-21"
+  ],
   "parts": [
    "1QtCHFgb9xhhACeYQfQMof64y_FeQHNaC",
    "1M2P3IOH4Ic5-PYJ0KH0XaNR7HbEKg_ur",
@@ -1177,7 +1182,9 @@
   "id": "parts-IMG_20261218_095850.jpg",
   "name": "IMG_20261218_095850.jpg",
   "kind": "photo",
-  "used": [],
+  "used": [
+   "2026-12-21"
+  ],
   "parts": [
    "1pL99lvaAdNH4mGzFOmTzr2BTBc3qg8S2",
    "1tO-yMaqcVrf14_vk9e8cY-Nr4z7rVekP",
@@ -1233,7 +1240,9 @@
   "id": "parts-IMG_20261218_095923.jpg",
   "name": "IMG_20261218_095923.jpg",
   "kind": "photo",
-  "used": [],
+  "used": [
+   "2026-12-21"
+  ],
   "parts": [
    "1lhbQoziYE_OCAVFnIpipsXW8iIGMtK1Z",
    "12XLFTXrxyKH8b9BaDhWyz1AY5ZgO8se4",
@@ -1384,7 +1393,9 @@
   "id": "parts-IMG_20261218_104442.jpg",
   "name": "IMG_20261218_104442.jpg",
   "kind": "photo",
-  "used": [],
+  "used": [
+   "2026-12-21"
+  ],
   "parts": [
    "1dDf_H8WReFGarM79t44Ual4NcGhOst1I",
    "1mgwui9JG2OQWLxCW7hr5Jdd6D0lrOQnR",
@@ -1397,7 +1408,8 @@
   "w": 1920,
   "h": 2560,
   "hash": "032f55fa03f283d08bc107f2431be1634cc81fc8f0c0c0716058886096054780",
-  "note": "আমাদের সংগঠনের সদস্য।"
+  "note": "আমাদের সংগঠনের সদস্য।",
+  "note_said": "আমাদের সংগঠনের সদস্য।"
  },
  "parts-IMG_20261218_104749.jpg": {
   "id": "parts-IMG_20261218_104749.jpg",
@@ -1563,7 +1575,9 @@
   "id": "parts-IMG_20261218_114831.jpg",
   "name": "IMG_20261218_114831.jpg",
   "kind": "photo",
-  "used": [],
+  "used": [
+   "2026-12-21"
+  ],
   "parts": [
    "1GAc1TXbaNjsPGbRL0zoKKk-DgwDovA6P",
    "1ZAX8txrkef8M8qo8CwKW7ja7GrdYzvvJ",
@@ -1908,7 +1922,9 @@
   "id": "parts-IMG_20261218_141023.jpg",
   "name": "IMG_20261218_141023.jpg",
   "kind": "photo",
-  "used": [],
+  "used": [
+   "2026-12-21"
+  ],
   "parts": [
    "1QKZ3jpL6gghRAOq_xKLJ8qXsZJSBXVdX",
    "1nh59geXjgvKNihdmHLT3RIZ0RcpbOY33",
@@ -1920,7 +1936,8 @@
   "w": 1920,
   "h": 2560,
   "hash": "881fa07bf23efd3f9d38df209f44cb20db9ccbc6cfb69734679ea69fe6bbc68d",
-  "note": "খাদ্য পরিবেশন করা হচ্ছে, সেবা গ্রহণকারীরা খাবার নিচ্ছেন।"
+  "note": "খাদ্য পরিবেশন করা হচ্ছে, সেবা গ্রহণকারীরা খাবার নিচ্ছেন।",
+  "note_said": "খাদ্য পরিবেশন করা হচ্ছে, সেবা গ্রহণকারীরা খাবার নিচ্ছেন।"
  },
  "parts-IMG_20261218_141032.jpg": {
   "id": "parts-IMG_20261218_141032.jpg",
@@ -2068,7 +2085,9 @@
   "id": "parts-IMG_20261218_142142.jpg",
   "name": "IMG_20261218_142142.jpg",
   "kind": "photo",
-  "used": [],
+  "used": [
+   "2026-12-21"
+  ],
   "parts": [
    "1Wgov2t9p4QyP1bu963g0vsb70YSnPkAv",
    "1sSZr5_GwNS3knQYK24HVPOKlXAF3Xo4A",
@@ -3200,7 +3219,9 @@
   "id": "parts-VID_20261218_114903.mp4",
   "name": "VID_20261218_114903.mp4",
   "kind": "video",
-  "used": [],
+  "used": [
+   "2026-12-21"
+  ],
   "parts": [
    "1UYk84l3ZPx2HmI6G76cF7OREsNShyrqB",
    "1iXlPWBv4dFpZHmgs3JFWtNEGhkSWB3iM",
