@@ -2,7 +2,8 @@
  "long": [
   "donor",
   "week_story",
-  "journey"
+  "journey",
+  "month"
  ],
  "short": [
   "donor",
