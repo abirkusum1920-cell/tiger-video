@@ -8,6 +8,11 @@ on:
     - cron: "45 13 * * *"
     - cron: "15 14 * * *"
   workflow_dispatch:
+    inputs:
+      force:
+        description: "এখনই পোস্ট (সন্ধ্যা ৭টার আগেও)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -27,6 +32,8 @@ jobs:
 
       - name: পোস্ট করার ভিডিও খোঁজা
         id: find
+        env:
+          FORCE: ${{ inputs.force }}
         run: |
           python3 - <<'PY'
           import json, os, datetime
@@ -34,7 +41,7 @@ jobs:
           now = datetime.datetime.utcnow() + datetime.timedelta(hours=5, minutes=30)
           def done(tag="", made=""):
               open(out, "a").write(f"tag={tag}\nmade={made}\n")
-          if now.hour < 19:
+          if now.hour < 19 and os.environ.get("FORCE") != "true":
               print(f"⏸️ এখন ভারতের সময় {now:%H:%M} — ৭টার আগে, তাই আজ পোস্ট হবে না")
               done(); raise SystemExit(0)
           try:
