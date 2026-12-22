@@ -35,6 +35,9 @@ def main(folder):
     else:
         rows.append(row)
     row["posted"] = bool(row.get("youtube") or row.get("facebook")) and not row.get("test")
+    if row["posted"] and not row.get("posted_at"):
+        from datetime import datetime, timedelta
+        row["posted_at"] = (datetime.utcnow() + timedelta(hours=5, minutes=30)).strftime("%Y-%m-%d %H:%M")
     p.parent.mkdir(exist_ok=True)
     p.write_text(json.dumps(rows[-200:], ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(row, ensure_ascii=False))
