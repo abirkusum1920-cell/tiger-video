@@ -1229,7 +1229,9 @@
   "id": "parts-IMG_20261218_095912.jpg",
   "name": "IMG_20261218_095912.jpg",
   "kind": "photo",
-  "used": [],
+  "used": [
+   "2026-12-23"
+  ],
   "parts": [
    "1UwBbWhnpmitnj9FRpz6HDwgdtiU6hiDk",
    "12oUyQlQqV4MviaMd_ld_uyzcjbDkVEQD",
@@ -1382,7 +1384,9 @@
   "id": "parts-IMG_20261218_104041.jpg",
   "name": "IMG_20261218_104041.jpg",
   "kind": "photo",
-  "used": [],
+  "used": [
+   "2026-12-23"
+  ],
   "parts": [
    "1avwkN1qhYzSZVBKDqmaYGtdhaL6h4HsK",
    "1VrKMrEBZ2tejHOzBlZUk3uq0WoNMZvcL",
@@ -1395,7 +1399,8 @@
   "w": 1920,
   "h": 2560,
   "hash": "8662b4e063e4626844e1c99fcd87c58600e7cb2ddcdb372d933682c233277a0e",
-  "note": "আমাদের সংগঠনের সদস্য।"
+  "note": "আমাদের সংগঠনের সদস্য।",
+  "note_said": "আমাদের সংগঠনের সদস্য।"
  },
  "parts-IMG_20261218_104442.jpg": {
   "id": "parts-IMG_20261218_104442.jpg",
@@ -2152,7 +2157,9 @@
   "id": "parts-IMG_20261218_144410.jpg",
   "name": "IMG_20261218_144410.jpg",
   "kind": "photo",
-  "used": [],
+  "used": [
+   "2026-12-23"
+  ],
   "parts": [
    "1SeSEFf9gGVtWp_1hlBiQH6O22266CNxq",
    "1iJTu53MkRmRyykzzowkU2v0nW71MnsU5",
@@ -2164,7 +2171,8 @@
   "w": 1920,
   "h": 2560,
   "hash": "64a420a080204b22d482d44c8924181e225e84de20fc007a13f800cc807cd1e8",
-  "note": "খাদ্য পরিবেশন করা হচ্ছে, সেবা গ্রহণকারীরা খাবার নিচ্ছেন।"
+  "note": "খাদ্য পরিবেশন করা হচ্ছে, সেবা গ্রহণকারীরা খাবার নিচ্ছেন।",
+  "note_said": "খাদ্য পরিবেশন করা হচ্ছে, সেবা গ্রহণকারীরা খাবার নিচ্ছেন।"
  },
  "parts-IMG_20261218_144418.jpg": {
   "id": "parts-IMG_20261218_144418.jpg",
@@ -3193,7 +3201,9 @@
   "id": "parts-VID_20261218_104814.mp4",
   "name": "VID_20261218_104814.mp4",
   "kind": "video",
-  "used": [],
+  "used": [
+   "2026-12-23"
+  ],
   "parts": [
    "19oOKnuzpIf2TIYVYQTDSm6PzVAtUwE5L",
    "1YUclHYqkn0xIHk_qxtzCY9hTWhEiBuMU",
@@ -3216,7 +3226,9 @@
   "id": "parts-VID_20261218_113946.mp4",
   "name": "VID_20261218_113946.mp4",
   "kind": "video",
-  "used": [],
+  "used": [
+   "2026-12-23"
+  ],
   "parts": [
    "1TywWSDsCPWjPO4fneooDse0iJh6C74cz",
    "1OyXLZkAJlTig8pYgYUdTbFYadZsOGGlz",
@@ -3807,7 +3819,9 @@
   "id": "parts-VID_20261218_140632.mp4",
   "name": "VID_20261218_140632.mp4",
   "kind": "video",
-  "used": [],
+  "used": [
+   "2026-12-23"
+  ],
   "parts": [
    "1ncAxe3-yFfHNkqpS46JOJnWF-KpjeOVx",
    "1Wkux3mk-xO7zFZiuuOK-xwsk9Zoff-QS",
@@ -3932,7 +3946,8 @@
   "h": 1920,
   "dur": 15.61,
   "date": "2026-12-18",
-  "note": "দাতাদের কাছ থেকে দান সংগ্রহ করা হচ্ছে।"
+  "note": "দাতাদের কাছ থেকে দান সংগ্রহ করা হচ্ছে।",
+  "note_said": "দাতাদের কাছ থেকে দান সংগ্রহ করা হচ্ছে।"
  },
  "parts-VID_20261218_140701.mp4": {
   "id": "parts-VID_20261218_140701.mp4",
@@ -4727,7 +4742,9 @@
   "id": "parts-VID_20261218_144312.mp4",
   "name": "VID_20261218_144312.mp4",
   "kind": "video",
-  "used": [],
+  "used": [
+   "2026-12-23"
+  ],
   "parts": [
    "1fKPTwY4EffWLUt9IqavSxAF36Ev_Xblz",
    "15_Ov3TYq4YMpp4v1rgki60WGAs0U1u2l",
