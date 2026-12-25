@@ -484,12 +484,17 @@ def _encode(inputs, chain, last, dur, out):
 
 # ---------- শব্দ আর জোড়া ----------
 
-def build_audio(voice_files, durations, music_path, out_path, workdir, tempo=1.0):
+def build_audio(voice_files, durations, music_path, out_path, workdir, tempo=1.0, real=()):
+    """real = যে অংশগুলো আমাদের আসল কণ্ঠ: গতি বদলায় না, আর তখন মিউজিক পুরো বন্ধ।"""
     padded = []
     for i, (vf, d) in enumerate(zip(voice_files, durations)):
         p = workdir / f"a{i:02d}.wav"
-        af = (f"atempo={tempo:.3f}," if abs(tempo - 1) > 0.005 else "") + f"apad=whole_dur={d:.3f}"
-        run(["ffmpeg", "-y", "-loglevel", "error", "-i", vf, "-af", af, "-t", f"{d:.3f}",
+        if i in real:
+            af = (f"loudnorm=I=-16:TP=-1.5:LRA=11,aresample=44100,afade=t=in:d=0.1,"
+                  f"afade=t=out:st={max(0.0, d - 0.35):.3f}:d=0.35,apad=whole_dur={d:.3f}")
+        else:
+            af = (f"atempo={tempo:.3f}," if abs(tempo - 1) > 0.005 else "") + f"apad=whole_dur={d:.3f}"
+        run(["ffmpeg", "-y", "-loglevel", "error", "-i", vf, "-vn", "-af", af, "-t", f"{d:.3f}",
              "-ar", "44100", "-ac", "2", p])
         padded.append(p)
     lst = workdir / "voice_list.txt"
@@ -500,8 +505,15 @@ def build_audio(voice_files, durations, music_path, out_path, workdir, tempo=1.0
         run(["ffmpeg", "-y", "-loglevel", "error", "-i", voice, "-af", "loudnorm=I=-14:TP=-1.5:LRA=11",
              "-ar", "44100", "-c:a", "aac", "-b:a", "192k", out_path])
         return out_path
-    fc = ("[0:a]asplit=2[v][sc];[1:a]volume=0.42[m];"
-          "[m][sc]sidechaincompress=threshold=0.02:ratio=8:attack=15:release=420:makeup=1[md];"
+    quiet, t = [], 0.0
+    for i, d in enumerate(durations[:len(padded)]):
+        if i in real:
+            quiet.append(f"between(t,{t:.3f},{t + d:.3f})")
+        t += d
+    mute = f",volume=volume='if({'+'.join(quiet)},0,1)':eval=frame" if quiet else ""
+    fc = ("[0:a]asplit=2[v][sc];[1:a]volume=0.42[m0];"
+          "[m0][sc]sidechaincompress=threshold=0.02:ratio=8:attack=15:release=420:makeup=1[md0];"
+          f"[md0]anull{mute}[md];"
           "[v][md]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11[out]")
     run(["ffmpeg", "-y", "-loglevel", "error", "-i", voice, "-stream_loop", "-1", "-i", music_path,
          "-filter_complex", fc, "-map", "[out]", "-ar", "44100", "-c:a", "aac", "-b:a", "192k", out_path])

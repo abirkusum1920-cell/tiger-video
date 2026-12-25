@@ -213,7 +213,7 @@ def _remux(path):
     """ফোনে ছোট করা ভিডিওতে (MediaRecorder) অনেক সময় দৈর্ঘ্য লেখা থাকে না — নতুন করে মুড়ে ঠিক করা।"""
     path = Path(path)
     tmp = path.with_name(path.stem + ".fix" + (".mkv" if path.suffix.lower() == ".webm" else ".mp4"))
-    r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-fflags", "+genpts", "-i", str(path), "-map", "0:v:0",
+    r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-fflags", "+genpts", "-i", str(path), "-map", "0:v:0", "-map", "0:a?",
                         "-c", "copy", str(tmp)], capture_output=True)
     if r.returncode == 0 and tmp.exists() and tmp.stat().st_size > 1000:
         tmp.replace(path)
@@ -425,10 +425,28 @@ def fits(it, orient):
     return not orient or orientation(it) in (orient, "square")
 
 
+VOICE_PREFIX = "VOICE_"   # অ্যাপের "আসল ভয়েস ক্যামেরা"-র ভিডিও — নিজের আওয়াজসহ দেখানো হয়
+
+
+def is_voice(it):
+    return it.get("kind") == "video" and str(it.get("name", "")).upper().startswith(VOICE_PREFIX)
+
+
+def has_audio(path):
+    return any(s.get("codec_type") == "audio" for s in probe(path).get("streams", []))
+
+
+def voice_items(cat, orient):
+    """এখনো ব্যবহার না হওয়া আসল-ভয়েস ভিডিও, নতুনটা আগে। একবার বলা কথা আবার চলে না।"""
+    out = [it for it in cat.values() if is_voice(it) and not it.get("used") and not it.get("gone")
+           and not it.get("bad") and not it.get("new") and not it.get("dup") and fits(it, orient)]
+    return sorted(out, key=lambda it: (it.get("date") or "", it["name"]), reverse=True)
+
+
 def usable_shots(cat, orient, shot_sec):
     return sum(capacity(it, shot_sec) for it in cat.values()
                if not it.get("gone") and not it.get("bad") and not it.get("new") and not it.get("dup")
-               and fits(it, orient))
+               and not is_voice(it) and fits(it, orient))
 
 
 def pick(cat, shots, shot_sec, prefer_dates=(), seed=0, orient=None):
@@ -439,7 +457,7 @@ def pick(cat, shots, shot_sec, prefer_dates=(), seed=0, orient=None):
     rnd = random.Random(seed)
     today = datetime.strptime(today_ist(), "%Y-%m-%d")
     pool = [it for it in cat.values() if not it.get("gone") and not it.get("bad") and not it.get("new")
-            and not it.get("dup") and fits(it, orient)]
+            and not it.get("dup") and not is_voice(it) and fits(it, orient)]
 
     def last_used(it):
         return max(it.get("used") or ["2000-01-01"])

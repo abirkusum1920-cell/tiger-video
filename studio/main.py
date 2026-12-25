@@ -47,9 +47,10 @@ def summary(text):
     print(text)
 
 
-def fit_lengths(kind, voice_durs, n_body, protect=()):
-    """দৈর্ঘ্য নিয়মের মধ্যে রাখা। ফেরত: (scene_durs, tempo, keep_indexes)"""
+def fit_lengths(kind, voice_durs, n_body, protect=(), reserve=0.0):
+    """দৈর্ঘ্য নিয়মের মধ্যে রাখা। reserve = আসল ভয়েস ক্লিপের সময়। ফেরত: (scene_durs, tempo, keep_indexes)"""
     f = config.FORMATS[kind]
+    f = dict(f, min_sec=f["min_sec"] - reserve, max_sec=f["max_sec"] - reserve)
     gap = 0.35 if kind == "short" else 0.55
     tail = 1.8
     keep = list(range(len(voice_durs)))
@@ -80,6 +81,38 @@ def fit_lengths(kind, voice_durs, n_body, protect=()):
 
 
 MIN_LONG_SHOTS = 35   # বড় ভিডিওর জন্য অন্তত এতগুলো আড়াআড়ি দৃশ্য লাগবে
+
+# আসল ভয়েস: (এক ভিডিওতে সর্বোচ্চ কটা ক্লিপ, প্রতিটা সর্বোচ্চ কত সেকেন্ড)
+VOICE_LIMITS = {"short": (1, 25.0), "long": (4, 60.0)}
+
+
+def load_voice_clips(cat, kind, orient):
+    """আসল ভয়েস ভিডিও নামিয়ে আনা — আওয়াজ না থাকলে বা আনা না গেলে বাদ।"""
+    count, cap = VOICE_LIMITS[kind]
+    out = []
+    for it in media.voice_items(cat, orient):
+        if len(out) >= count:
+            break
+        try:
+            path, _ = media.prepare({"item": it, "part": 0})
+            if not media.has_audio(path):
+                print(f"  ⚠️ {it['name']}: ভিডিওতে আওয়াজ নেই — বাদ")
+                continue
+            sec = min(cap, float(it.get("dur") or render.duration(path)))
+            out.append({"item": it, "path": path, "sec": sec})
+        except Exception as ex:
+            print(f"  ⚠️ {it['name']} আনা গেল না ({str(ex)[:100]})")
+    return out
+
+
+def voice_slots(keep, n_body, n_clips):
+    """AI কণ্ঠের কোন দৃশ্যের পরে কোন আসল ক্লিপ — মাঝখানে সমান ফাঁকে। শুরু আর শেষ AI কণ্ঠে।"""
+    body = [i for i in keep if i < n_body] or keep[:1]
+    slots = {}
+    for c in range(n_clips):
+        pos = max(0, round((c + 1) * len(body) / (n_clips + 1)) - 1)
+        slots.setdefault(body[pos], []).append(c)
+    return slots
 
 
 def make(kind="auto", angle="", test=False, voice="male", out_root=None, donor_test=False, preview=False):
@@ -176,7 +209,10 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None, donor_t
 
     vfiles, vdurs = tts.speak_all(texts, voice, work, chunk=9 if kind == "short" else 8)
     protect = {i for i, sc in enumerate(script["scenes"]) if "donor" in sc or "photo" in sc}
-    durs, tempo, keep = fit_lengths(kind, vdurs, n_body, protect)
+    voice_clips = load_voice_clips(cat, kind, orient)
+    if voice_clips:
+        print(f"🎙️ আসল ভয়েস ভিডিও: {', '.join(v['item']['name'] for v in voice_clips)}")
+    durs, tempo, keep = fit_lengths(kind, vdurs, n_body, protect, sum(v["sec"] for v in voice_clips))
     print(f"🔊 কণ্ঠ: {tts.LAST_VOICE} · মোট {sum(durs[i] for i in keep):.1f} সে. (গতি ×{tempo:.2f})")
     hold = "" if tts.LAST_VOICE.startswith("Gemini") else f"Gemini কণ্ঠ পাওয়া যায়নি ({tts.LAST_VOICE}) — ভিডিও পোস্ট আটকানো হল, দেখে নিন"
     if hold:
@@ -242,9 +278,11 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None, donor_t
         k += 1
         return clip
 
-    body_keep = [i for i in keep if i < n_body]
+    slots = voice_slots(keep, n_body, len(voice_clips))
+    segments = []   # পর্দার ক্রমে: (শব্দের ফাইল, মিউজিকের মেজাজ, প্রথম ক্লিপ, শেষ ক্লিপ, আসল কণ্ঠ কি না)
     for i in keep:
         d = durs[i]
+        first_clip = len(clips)
         if i < n_body and script["scenes"][i].get("donor") in cards:
             card = cards[script["scenes"][i]["donor"]]
             ct = d if (kind == "short" or d <= 9) else 5.0
@@ -306,16 +344,32 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None, donor_t
             clips.append(render.still_clip(png, logo_t, kind, work / f"c{k:03d}.mp4", fade_in=0.5, zoom=False))
             k += 1
 
+        segments.append((vfiles[i], moods[i], first_clip, len(clips), False))
+        for c in slots.get(i, []):
+            v = voice_clips[c]
+            it = v["item"]
+            ov = None
+            if it.get("date"):
+                ov = render.date_png(work / f"d{k:03d}.png", kind, media.bn_date(it["date"]))
+            clip = render.video_clip(v["path"], v["sec"], kind, work / f"c{k:03d}.mp4", 0.0, ov)
+            clips.append(clip)
+            k += 1
+            used_ids.append(it["id"])
+            shot_log.append({"file": it["name"], "date": it.get("date"), "sec": round(v["sec"], 2), "voice": True})
+            segments.append((v["path"], moods[i], len(clips) - 1, len(clips), True))
+
     # ---- মিউজিক আর শব্দ ----
-    kd = [durs[i] for i in keep]
-    km = [moods[i] for i in keep]
+    # প্রতিটা অংশের শব্দের দৈর্ঘ্য = পর্দার ক্লিপের আসল দৈর্ঘ্য, যাতে ঠোঁট আর কথা মেলে
+    kd = [sum(render.duration(c) for c in clips[a:b]) for _, _, a, b, _ in segments]
+    km = [s[1] for s in segments]
+    real = {n for n, s in enumerate(segments) if s[4]}
     recent_tracks = [t for v in load_state("music.json", [])[-5:] for t in v]
     mpath, tracks = music_library.build(km, kd, work / "music.wav", max_segments=2 if kind == "short" else 5,
                                         recent=recent_tracks)
     if not mpath:
         mpath = music.make(sum(kd), [], work / "music.wav", seed=int(stamp[-6:]), calm=True)
         tracks = []
-    audio = render.build_audio([vfiles[i] for i in keep], kd, mpath, work / "audio.m4a", work, tempo=tempo)
+    audio = render.build_audio([s[0] for s in segments], kd, mpath, work / "audio.m4a", work, tempo=tempo, real=real)
     video = render.concat_video(clips, audio, out / "video.mp4", work)
     secs = render.duration(video)
 
@@ -340,6 +394,8 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None, donor_t
     script_md = [f"# {script['title']}", "", f"ধরন: {kind} · বিষয়: {ang} · {secs:.1f} সেকেন্ড", ""]
     for n, i in enumerate(keep):
         script_md.append(f"{n + 1}. ({moods[i]}) {texts[i]}")
+        for c in slots.get(i, []):
+            script_md.append(f"   🎙️ এখানে আমাদের আসল কণ্ঠ: {voice_clips[c]['item']['name']}")
     (out / "script_bn.md").write_text("\n".join(script_md), encoding="utf-8")
 
     if not info["test"]:
