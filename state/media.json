@@ -5596,7 +5596,9 @@
   "id": "parts-IMG_20261225_111258.jpg",
   "name": "IMG_20261225_111258.jpg",
   "kind": "photo",
-  "used": [],
+  "used": [
+   "2026-12-27"
+  ],
   "parts": [
    "11GfP3ncTIEs72iiO8WWEilJUn-fS34TU",
    "1cgNpdZR5bxCE13GBJ_5Cfy5psGgpi2q8",
@@ -5607,7 +5609,8 @@
   "w": 1920,
   "h": 2560,
   "hash": "8276018f8382e3e3e7036f0318919a808c188e191c18368f6b23e921cc64cc36",
-  "note": "এই প্রতিষ্ঠানের কর্ণধার শ্রী পার্থ সারথি দাস।"
+  "note": "এই প্রতিষ্ঠানের কর্ণধার শ্রী পার্থ সারথি দাস।",
+  "note_said": "এই প্রতিষ্ঠানের কর্ণধার শ্রী পার্থ সারথি দাস।"
  },
  "parts-IMG_20261225_111423.jpg": {
   "id": "parts-IMG_20261225_111423.jpg",
@@ -5711,7 +5714,9 @@
   "id": "parts-IMG_20261225_142753.jpg",
   "name": "IMG_20261225_142753.jpg",
   "kind": "photo",
-  "used": [],
+  "used": [
+   "2026-12-27"
+  ],
   "parts": [
    "11CndPGsad6Vhua9t9eQDvJdQpqdnI_Fi",
    "1B7fr19Oj7ZXvPAnMDLvZvv5uPNNs5wyW",
@@ -5723,7 +5728,8 @@
   "w": 1920,
   "h": 2560,
   "hash": "7ec15bb80afe021d730063f233b1b6c918d565a6c366e97879c81909b90cd34c",
-  "note": "সেবা গ্রহণকারী সদস্যরা সেবা গ্রহণ করছেন।"
+  "note": "সেবা গ্রহণকারী সদস্যরা সেবা গ্রহণ করছেন।",
+  "note_said": "সেবা গ্রহণকারী সদস্যরা সেবা গ্রহণ করছেন।"
  },
  "parts-IMG_20261225_142807.jpg": {
   "id": "parts-IMG_20261225_142807.jpg",
@@ -6230,7 +6236,9 @@
   "id": "parts-VID_20261225_110806.mp4",
   "name": "VID_20261225_110806.mp4",
   "kind": "video",
-  "used": [],
+  "used": [
+   "2026-12-27"
+  ],
   "parts": [
    "1Mk9qgOJFa61EI5ea8_JuFHG5mj5jgRHP",
    "1-B8snVbe1UCnJuYoRD-S0t9KoSobC7JV"
@@ -6312,7 +6320,9 @@
   "id": "parts-VID_20261225_124716.mp4",
   "name": "VID_20261225_124716.mp4",
   "kind": "video",
-  "used": [],
+  "used": [
+   "2026-12-27"
+  ],
   "parts": [
    "1K_l333QUJcm8JEl8JiFBWBc67rX5b2rD",
    "1bw-uhnde1BenETMW4iQN7v_gg3ncSprZ",
@@ -6323,7 +6333,8 @@
   "h": 1280,
   "dur": 10.12,
   "date": "2026-12-25",
-  "note": "সবজি কাটা ও রান্নার প্রস্তুতি চলছে।"
+  "note": "সবজি কাটা ও রান্নার প্রস্তুতি চলছে।",
+  "note_said": "সবজি কাটা ও রান্নার প্রস্তুতি চলছে।"
  },
  "parts-VID_20261225_124739.mp4": {
   "id": "parts-VID_20261225_124739.mp4",
@@ -6474,8 +6485,8 @@
   "h": 720,
   "dur": 7.08,
   "date": "2026-12-25",
-  "dup": "VID_20261225_124739.mp4",
-  "note": "সেবা গ্রহণকারী সদস্যরা সেবা গ্রহণ করছেন।"
+  "note": "সেবা গ্রহণকারী সদস্যরা সেবা গ্রহণ করছেন।",
+  "dup": "VID_20261225_124739.mp4"
  },
  "parts-VID_20261225_142825.mp4": {
   "id": "parts-VID_20261225_142825.mp4",
@@ -6568,7 +6579,9 @@
   "id": "parts-VID_20261225_145405.mp4",
   "name": "VID_20261225_145405.mp4",
   "kind": "video",
-  "used": [],
+  "used": [
+   "2026-12-27"
+  ],
   "parts": [
    "1aqIE9w6ZOmlDiKO_1CUztUht7HUTJ4MB",
    "1Tx3De-mXmQLHa7Ld5V8ZTMe9ChghAQtD",
@@ -6601,8 +6614,8 @@
   "h": 720,
   "dur": 9.22,
   "date": "2026-12-25",
-  "dup": "VID_20261225_110829.mp4",
-  "note": "সেবা গ্রহণকারী সদস্যরা সেবা গ্রহণ করছেন।"
+  "note": "সেবা গ্রহণকারী সদস্যরা সেবা গ্রহণ করছেন।",
+  "dup": "VID_20261225_110829.mp4"
  },
  "parts-VID_20261225_150141.mp4": {
   "id": "parts-VID_20261225_150141.mp4",
@@ -7126,7 +7139,9 @@
   "id": "parts-VOICE_VID_20261225_143044.mp4",
   "name": "VOICE_VID_20261225_143044.mp4",
   "kind": "video",
-  "used": [],
+  "used": [
+   "2026-12-27"
+  ],
   "parts": [
    "1lWlGyJntpHlkhGxH3RIjno9SsFrD5mlM",
    "10iUbFrT1i0nputftfXeatvndynh4VSjr",
