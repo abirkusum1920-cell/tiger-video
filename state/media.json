@@ -5569,7 +5569,9 @@
   "id": "parts-IMG_20261225_110852.jpg",
   "name": "IMG_20261225_110852.jpg",
   "kind": "photo",
-  "used": [],
+  "used": [
+   "2026-12-29"
+  ],
   "parts": [
    "1XkEGshSTJGA4hTxCspOkHdapuw_3xUty",
    "16evp95cCqpYkyorV745GdDfDQIpunDkD",
@@ -5692,7 +5694,9 @@
   "id": "parts-IMG_20261225_124856.jpg",
   "name": "IMG_20261225_124856.jpg",
   "kind": "photo",
-  "used": [],
+  "used": [
+   "2026-12-29"
+  ],
   "parts": [
    "1ScBQ5u2NmmXji7J8rcPvCKVPy7wWhuZ7",
    "1qSUFMJx1v2pP6XdRSrgWhyu5vMe19Moa",
@@ -6311,7 +6315,9 @@
   "id": "parts-VID_20261225_124605.mp4",
   "name": "VID_20261225_124605.mp4",
   "kind": "video",
-  "used": [],
+  "used": [
+   "2026-12-29"
+  ],
   "parts": [
    "1LNRjg_v2oP5lcruL9eQi_L9HnaaKygi-",
    "18m6XVxejvOI3JIPM4xRj1mLYPCG_ChC8",
@@ -6325,7 +6331,8 @@
   "h": 1280,
   "dur": 25.93,
   "date": "2026-12-25",
-  "note": "সবজি কাটা ও রান্নার প্রস্তুতি চলছে।"
+  "note": "সবজি কাটা ও রান্নার প্রস্তুতি চলছে।",
+  "note_said": "সবজি কাটা ও রান্নার প্রস্তুতি চলছে।"
  },
  "parts-VID_20261225_124627.mp4": {
   "id": "parts-VID_20261225_124627.mp4",
@@ -6487,7 +6494,9 @@
   "id": "parts-VID_20261225_142716.mp4",
   "name": "VID_20261225_142716.mp4",
   "kind": "video",
-  "used": [],
+  "used": [
+   "2026-12-29"
+  ],
   "parts": [
    "1DDk8aw8l7Vi_po-Ae39Yn2MJXsGOWZjE",
    "1ncOGqJNSk8VqFZOzKZ_wH1ojqy1sDw0Z",
@@ -6501,7 +6510,8 @@
   "h": 1280,
   "dur": 6.06,
   "date": "2026-12-25",
-  "note": "সেবা গ্রহণকারী সদস্যরা সেবা গ্রহণ করছেন।"
+  "note": "সেবা গ্রহণকারী সদস্যরা সেবা গ্রহণ করছেন।",
+  "note_said": "সেবা গ্রহণকারী সদস্যরা সেবা গ্রহণ করছেন।"
  },
  "parts-VID_20261225_142737.mp4": {
   "id": "parts-VID_20261225_142737.mp4",
@@ -6597,7 +6607,9 @@
   "id": "parts-VID_20261225_142842.mp4",
   "name": "VID_20261225_142842.mp4",
   "kind": "video",
-  "used": [],
+  "used": [
+   "2026-12-29"
+  ],
   "parts": [
    "1Leu4Gq4aqsMcehd47F-mkOlOqp4IJ024",
    "1ibfGLj-OfNSH2RXFiJQKa-u4m-IN0ud5",
@@ -6611,7 +6623,8 @@
   "h": 1280,
   "dur": 7.72,
   "date": "2026-12-25",
-  "note": "সেবা গ্রহণকারী সদস্যরা সেবা গ্রহণ করছেন।"
+  "note": "সেবা গ্রহণকারী সদস্যরা সেবা গ্রহণ করছেন।",
+  "note_said": "সেবা গ্রহণকারী সদস্যরা সেবা গ্রহণ করছেন।"
  },
  "parts-VID_20261225_145405.mp4": {
   "id": "parts-VID_20261225_145405.mp4",
@@ -6857,7 +6870,9 @@
   "id": "parts-VID_20261225_155445.mp4",
   "name": "VID_20261225_155445.mp4",
   "kind": "video",
-  "used": [],
+  "used": [
+   "2026-12-29"
+  ],
   "parts": [
    "1Jo6QkxGhzMrJpYagNys7mGO9TeX_btux",
    "1CGIMpIV59UaKY4dYESL-r708vAfDNbhO",
@@ -6986,7 +7001,9 @@
   "id": "parts-VOICE_VID_20261225_135346.mp4",
   "name": "VOICE_VID_20261225_135346.mp4",
   "kind": "video",
-  "used": [],
+  "used": [
+   "2026-12-29"
+  ],
   "parts": [
    "1elapBR6p5YRlE-YOk_jmwzCnoXHvzpkf",
    "1ibQJKtxKA4Omfe43Vy92aeNK7DXxdlZ4",
