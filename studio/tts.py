@@ -13,6 +13,10 @@ from . import config, quota
 
 LAST_VOICE = ""  # শেষ ভিডিওতে কোন কণ্ঠ ব্যবহার হল (নিয়ন্ত্রণ কেন্দ্রে দেখানোর জন্য)
 
+
+class GeminiWait(Exception):
+    """Gemini কণ্ঠ এখন নেই — আসল ভিডিওতে Microsoft কণ্ঠে বানানো হয় না, পরে আবার চেষ্টা হয়।"""
+
 TTS_MODELS = [m.strip() for m in os.environ.get(
     "GEMINI_TTS_MODELS", "gemini-3.1-flash-tts-preview,gemini-2.5-flash-preview-tts,gemini-2.5-flash-tts").split(",")
     if m.strip()]
@@ -261,6 +265,8 @@ def speak_all(texts, voice, workdir, chunk=9):
             return files, durs
         except Exception as e:
             print(f"  [কণ্ঠ] Gemini কণ্ঠ এখন পাওয়া গেল না — বিকল্প কণ্ঠ ব্যবহার হচ্ছে ({str(e)[:200]})")
+    if os.environ.get("TEST") != "1" and os.environ.get("PREVIEW") != "1":
+        raise GeminiWait("Gemini কণ্ঠ এখন পাওয়া যাচ্ছে না")
     files, durs = [], []
     for i, t in enumerate(texts):
         p = workdir / f"voice{i:02d}.mp3"

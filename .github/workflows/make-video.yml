@@ -91,7 +91,7 @@ jobs:
               v = json.load(open("state/videos.json", encoding="utf-8"))
           except Exception:
               v = []
-          if any(str(x.get("made_at", "")).startswith(today) and not x.get("test") for x in v):
+          if any(str(x.get("made_at", "")).startswith(today) and not x.get("test") and not str(x.get("hold", "")).startswith("Gemini") for x in v):
               print("✅ আজকের ভিডিও আগেই হয়ে গেছে — আবার বানানো হবে না")
               open(os.environ["GITHUB_ENV"], "a").write("SKIP=1\n")
           PY

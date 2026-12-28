@@ -207,7 +207,13 @@ def make(kind="auto", angle="", test=False, voice="male", out_root=None, donor_t
     texts.append(script["closing"])
     moods.append("hopeful")
 
-    vfiles, vdurs = tts.speak_all(texts, voice, work, chunk=9 if kind == "short" else 8)
+    try:
+        vfiles, vdurs = tts.speak_all(texts, voice, work, chunk=9 if kind == "short" else 8)
+    except tts.GeminiWait as e:
+        print(f"⏳ {e} — দুপুরের পর Gemini খুললে আবার চেষ্টা হবে")
+        if os.environ.get("GITHUB_ENV"):
+            open(os.environ["GITHUB_ENV"], "a").write("SKIP=1\n")
+        sys.exit(0)
     protect = {i for i, sc in enumerate(script["scenes"]) if "donor" in sc or "photo" in sc}
     voice_clips = load_voice_clips(cat, kind, orient)
     if voice_clips:
