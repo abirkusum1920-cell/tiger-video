@@ -5457,7 +5457,9 @@
   "id": "parts-IMG_20261225_084555.jpg",
   "name": "IMG_20261225_084555.jpg",
   "kind": "photo",
-  "used": [],
+  "used": [
+   "2026-12-31"
+  ],
   "parts": [
    "18fDOg-NxL96cb_KobAF3i_uUJXMdWtGY",
    "1m6peVu7HsTBWdHd4-7vMm7SuBoMMyskY",
@@ -5499,7 +5501,9 @@
   "id": "parts-IMG_20261225_091103.jpg",
   "name": "IMG_20261225_091103.jpg",
   "kind": "photo",
-  "used": [],
+  "used": [
+   "2026-12-31"
+  ],
   "parts": [
    "1hDQE7k5ZzgASCWcE09JWnfZLAwaoKzUk",
    "1vgD8j0N2sHYmha9TyIPv-hnjZKaAn04h",
@@ -5514,7 +5518,8 @@
   "w": 1920,
   "h": 2560,
   "hash": "fbb3fbf2f366fd3efb792af1b337e645c893c6a09a8f968e946717613294b067",
-  "note": "আমাদের সংগঠনের সদস্য।"
+  "note": "আমাদের সংগঠনের সদস্য।",
+  "note_said": "আমাদের সংগঠনের সদস্য।"
  },
  "parts-IMG_20261225_091110.jpg": {
   "id": "parts-IMG_20261225_091110.jpg",
@@ -5568,7 +5573,9 @@
   "id": "parts-IMG_20261225_091837.jpg",
   "name": "IMG_20261225_091837.jpg",
   "kind": "photo",
-  "used": [],
+  "used": [
+   "2026-12-31"
+  ],
   "parts": [
    "11gdXNEUi1NA7eu5h5SBczScofIvGj7gA",
    "13bsooq_4k_0Yz1_GfPVAcsa8Oml7qKms",
@@ -5581,7 +5588,8 @@
   "w": 1920,
   "h": 2560,
   "hash": "734860ca614b61cb62cb66cb625b67192598b2d4a35c5a58766b2779037b87b7",
-  "note": "সবজি কাটা ও রান্নার প্রস্তুতি চলছে।"
+  "note": "সবজি কাটা ও রান্নার প্রস্তুতি চলছে।",
+  "note_said": "সবজি কাটা ও রান্নার প্রস্তুতি চলছে।"
  },
  "parts-IMG_20261225_110852.jpg": {
   "id": "parts-IMG_20261225_110852.jpg",
@@ -5800,7 +5808,9 @@
   "id": "parts-IMG_20261225_145647.jpg",
   "name": "IMG_20261225_145647.jpg",
   "kind": "photo",
-  "used": [],
+  "used": [
+   "2026-12-31"
+  ],
   "parts": [
    "13iIR8SxKTInf50sxJ7TUQu5HjIo_iF4B",
    "1bxspEXrJseGZajORFWSthS7vVkdUJRgw",
@@ -6144,7 +6154,9 @@
   "id": "parts-VID_20261225_091010.mp4",
   "name": "VID_20261225_091010.mp4",
   "kind": "video",
-  "used": [],
+  "used": [
+   "2026-12-31"
+  ],
   "parts": [
    "1WgIwBdjtBCSueBVuPXIV-4GcxMvbEG66",
    "1KbWcNUCqRkxokVdzY2isnv5zlEUxPf5O",
@@ -6448,7 +6460,9 @@
   "id": "parts-VID_20261225_125133.mp4",
   "name": "VID_20261225_125133.mp4",
   "kind": "video",
-  "used": [],
+  "used": [
+   "2026-12-31"
+  ],
   "parts": [
    "12VBqIF0mMDDJ-X545edwotYrj2saHmBH",
    "1t9Zuwk36tvF2qsn7MbGucBwSqLVlM5Fi",
@@ -6461,7 +6475,8 @@
   "h": 1280,
   "dur": 24.68,
   "date": "2026-12-25",
-  "note": "আমাদের সংগঠনের সদস্য।"
+  "note": "আমাদের সংগঠনের সদস্য।",
+  "note_said": "আমাদের সংগঠনের সদস্য।"
  },
  "parts-VID_20261225_125156.mp4": {
   "id": "parts-VID_20261225_125156.mp4",
@@ -6740,7 +6755,9 @@
   "id": "parts-VID_20261225_150205.mp4",
   "name": "VID_20261225_150205.mp4",
   "kind": "video",
-  "used": [],
+  "used": [
+   "2026-12-31"
+  ],
   "parts": [
    "1QzvuJzIxHb9caIYcW6Z5_6dbYaewO6sr",
    "1-ma2wcx3hxGq93Zu5cqo_W5xXfwlRxH4",
